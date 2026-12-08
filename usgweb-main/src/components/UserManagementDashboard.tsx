@@ -433,7 +433,7 @@ export const UserManagementDashboard: React.FC<UserManagementDashboardProps> = (
     name: '',
     email: '',
     phone: '',
-    department: 'Operations',
+    department: 'Information Technology',
     role: 'ADMIN',
     password: '',
     autoGeneratePassword: true,
@@ -525,9 +525,11 @@ export const UserManagementDashboard: React.FC<UserManagementDashboardProps> = (
         setUsers(currentUsers);
         setTotalPages(res.data.pagination.pages || 1);
         setTotalCount(Math.max(res.data.pagination.total || 0, currentUsers.length));
-        try {
-          localStorage.setItem('ubumwe_cached_staff_users', JSON.stringify(currentUsers));
-        } catch { }
+        if (!searchTerm && selectedRole === 'ALL' && selectedStatus === 'ALL') {
+          try {
+            localStorage.setItem('ubumwe_cached_staff_users', JSON.stringify(currentUsers));
+          } catch { }
+        }
       }
     } catch (err: any) {
       const msg = err?.message || '';
@@ -712,6 +714,9 @@ export const UserManagementDashboard: React.FC<UserManagementDashboardProps> = (
       }
     } catch (err: any) {
       // Local fallback for offline/Netlify mode
+      const fallbackPass =
+        (!createForm.autoGeneratePassword && createForm.password && createForm.password.trim()) ||
+        'Ubumwe@2026!';
       const localId = `user-local-${Date.now()}`;
       const localUser: SystemUser = {
         id: localId,
@@ -722,6 +727,7 @@ export const UserManagementDashboard: React.FC<UserManagementDashboardProps> = (
         role: createForm.role,
         isActive: true,
         passwordChangeRequired: createForm.passwordChangeRequired,
+        currentPassword: fallbackPass,
         createdAt: new Date().toISOString(),
       };
       setUsers((prev) => [localUser, ...prev.filter((u) => u.email !== localUser.email)]);
@@ -732,7 +738,6 @@ export const UserManagementDashboard: React.FC<UserManagementDashboardProps> = (
         const updated = [localUser, ...current.filter((u) => u.email !== localUser.email)];
         localStorage.setItem('ubumwe_cached_staff_users', JSON.stringify(updated));
       } catch { }
-      const fallbackPass = (createForm.password && createForm.password.trim()) || 'Ubumwe@2026!';
       setNewCredentials({
         name: createForm.name.trim(),
         role: createForm.role,
@@ -1077,54 +1082,140 @@ export const UserManagementDashboard: React.FC<UserManagementDashboardProps> = (
       )}
 
       {/* KPI Metric Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3">
-        <div className="p-3.5 bg-white rounded-xl border border-slate-200 shadow-xs">
+      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
+        <button
+          type="button"
+          onClick={() => {
+            setSelectedRole('ALL');
+            setSelectedStatus('ALL');
+            setPage(1);
+          }}
+          className={`text-left p-3.5 bg-white rounded-xl border shadow-xs transition-all cursor-pointer hover:shadow-sm ${
+            selectedRole === 'ALL' && selectedStatus === 'ALL'
+              ? 'border-slate-400 ring-2 ring-slate-300/60'
+              : 'border-slate-200'
+          }`}
+        >
           <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
             Total Staff
           </div>
           <div className="text-2xl font-black text-slate-900 mt-1">{metrics.total}</div>
           <div className="text-[11px] text-slate-500 mt-0.5">MongoDB accounts</div>
-        </div>
+        </button>
 
-        <div className="p-3.5 bg-white rounded-xl border border-emerald-200 shadow-xs">
+        <button
+          type="button"
+          onClick={() => {
+            setSelectedStatus(selectedStatus === 'ACTIVE' ? 'ALL' : 'ACTIVE');
+            setPage(1);
+          }}
+          className={`text-left p-3.5 bg-white rounded-xl border shadow-xs transition-all cursor-pointer hover:shadow-sm ${
+            selectedStatus === 'ACTIVE'
+              ? 'border-emerald-500 ring-2 ring-emerald-300/60'
+              : 'border-emerald-200'
+          }`}
+        >
           <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">
             Active Accounts
           </div>
           <div className="text-2xl font-black text-emerald-600 mt-1">{metrics.active}</div>
           <div className="text-[11px] text-emerald-600 mt-0.5">Authorized for login</div>
-        </div>
+        </button>
 
-        <div className="p-3.5 bg-white rounded-xl border border-purple-200 shadow-xs">
+        <button
+          type="button"
+          onClick={() => {
+            setSelectedRole(selectedRole === 'ADMIN_IT' ? 'ALL' : 'ADMIN_IT');
+            setPage(1);
+          }}
+          className={`text-left p-3.5 bg-white rounded-xl border shadow-xs transition-all cursor-pointer hover:shadow-sm ${
+            selectedRole === 'ADMIN_IT'
+              ? 'border-purple-500 ring-2 ring-purple-300/60'
+              : 'border-purple-200'
+          }`}
+        >
           <div className="text-[11px] font-bold uppercase tracking-wider text-purple-700">
             IT Admins
           </div>
           <div className="text-2xl font-black text-purple-600 mt-1">{metrics.itAdmins}</div>
           <div className="text-[11px] text-purple-600 mt-0.5">Full Super Admins</div>
-        </div>
+        </button>
 
-        <div className="p-3.5 bg-white rounded-xl border border-amber-200 shadow-xs">
+        <button
+          type="button"
+          onClick={() => {
+            setSelectedRole(selectedRole === 'ADMIN_HR' ? 'ALL' : 'ADMIN_HR');
+            setPage(1);
+          }}
+          className={`text-left p-3.5 bg-white rounded-xl border shadow-xs transition-all cursor-pointer hover:shadow-sm ${
+            selectedRole === 'ADMIN_HR'
+              ? 'border-amber-500 ring-2 ring-amber-300/60'
+              : 'border-amber-200'
+          }`}
+        >
           <div className="text-[11px] font-bold uppercase tracking-wider text-amber-700">
             HR Admins
           </div>
           <div className="text-2xl font-black text-amber-600 mt-1">{metrics.hrAdmins}</div>
           <div className="text-[11px] text-amber-600 mt-0.5">Recruitment portal</div>
-        </div>
+        </button>
 
-        <div className="p-3.5 bg-white rounded-xl border border-indigo-200 shadow-xs">
+        <button
+          type="button"
+          onClick={() => {
+            setSelectedRole(selectedRole === 'DAF' ? 'ALL' : 'DAF');
+            setPage(1);
+          }}
+          className={`text-left p-3.5 bg-white rounded-xl border shadow-xs transition-all cursor-pointer hover:shadow-sm ${
+            selectedRole === 'DAF'
+              ? 'border-indigo-500 ring-2 ring-indigo-300/60'
+              : 'border-indigo-200'
+          }`}
+        >
           <div className="text-[11px] font-bold uppercase tracking-wider text-indigo-700">
             DAF &amp; Finance
           </div>
           <div className="text-2xl font-black text-indigo-600 mt-1">{metrics.daf}</div>
           <div className="text-[11px] text-indigo-600 mt-0.5">Products &amp; Loans</div>
-        </div>
+        </button>
 
-        <div className="p-3.5 bg-white rounded-xl border border-rose-200 shadow-xs">
+        <button
+          type="button"
+          onClick={() => {
+            setSelectedRole(selectedRole === 'MD' ? 'ALL' : 'MD');
+            setPage(1);
+          }}
+          className={`text-left p-3.5 bg-white rounded-xl border shadow-xs transition-all cursor-pointer hover:shadow-sm ${
+            selectedRole === 'MD'
+              ? 'border-rose-500 ring-2 ring-rose-300/60'
+              : 'border-rose-200'
+          }`}
+        >
           <div className="text-[11px] font-bold uppercase tracking-wider text-rose-700">
             MD &amp; Governance
           </div>
           <div className="text-2xl font-black text-rose-600 mt-1">{metrics.md}</div>
           <div className="text-[11px] text-rose-600 mt-0.5">Executive oversight</div>
-        </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setSelectedRole(selectedRole === 'LOAN_OFFICER' ? 'ALL' : 'LOAN_OFFICER');
+            setPage(1);
+          }}
+          className={`text-left p-3.5 bg-white rounded-xl border shadow-xs transition-all cursor-pointer hover:shadow-sm ${
+            selectedRole === 'LOAN_OFFICER'
+              ? 'border-teal-500 ring-2 ring-teal-300/60'
+              : 'border-teal-200'
+          }`}
+        >
+          <div className="text-[11px] font-bold uppercase tracking-wider text-teal-700">
+            Loan Officers
+          </div>
+          <div className="text-2xl font-black text-teal-600 mt-1">{metrics.loanOfficers}</div>
+          <div className="text-[11px] text-teal-600 mt-0.5">Credit &amp; Loans</div>
+        </button>
       </div>
 
       {/* Sub-tab switcher: Users vs Audit Log */}
@@ -1736,6 +1827,7 @@ export const UserManagementDashboard: React.FC<UserManagementDashboardProps> = (
                     <option value="Executive Management">Executive Management (MD)</option>
                     <option value="Media & Communications">Media &amp; Communications</option>
                     <option value="Credit & Loans">Credit &amp; Loans</option>
+                    <option value="Credit & Microfinance Operations">Credit &amp; Microfinance Operations</option>
                     <option value="Operations & Branches">Operations &amp; Branches</option>
                     <option value="Audit & Governance">Audit &amp; Governance</option>
                   </select>
@@ -1754,36 +1846,42 @@ export const UserManagementDashboard: React.FC<UserManagementDashboardProps> = (
                       title: 'Media Admin (ADMIN)',
                       desc: 'Gallery moments, bulletins, news, impact stories',
                       badge: 'bg-emerald-100 text-emerald-800',
+                      defaultDept: 'Media & Communications',
                     },
                     {
                       id: 'ADMIN_HR',
                       title: 'HR Admin (ADMIN_HR)',
                       desc: 'Job applicant screening, candidate feedback, hiring pipeline',
                       badge: 'bg-amber-100 text-amber-800',
+                      defaultDept: 'Human Resources',
                     },
                     {
                       id: 'DAF',
                       title: 'Finance Director (DAF)',
                       desc: 'Financial products, vacancies, KYC & loan inquiries',
                       badge: 'bg-indigo-100 text-indigo-800',
+                      defaultDept: 'Finance & Administration',
                     },
                     {
                       id: 'MD',
                       title: 'Managing Director (MD)',
                       desc: 'Board governance, manager messages, read-only oversight',
                       badge: 'bg-rose-100 text-rose-800',
+                      defaultDept: 'Executive Management',
                     },
                     {
                       id: 'LOAN_OFFICER',
                       title: 'Loan Officer (LOAN_OFFICER)',
                       desc: 'Credit evaluation, loan processing, KYC verification, member microfinance',
                       badge: 'bg-teal-100 text-teal-800',
+                      defaultDept: 'Credit & Loans',
                     },
                     {
                       id: 'ADMIN_IT',
                       title: 'IT Super Admin (ADMIN_IT)',
                       desc: 'Full system privileges, user management, and security controls',
                       badge: 'bg-purple-100 text-purple-800',
+                      defaultDept: 'Information Technology',
                     },
                   ].map((roleOpt) => (
                     <label
@@ -1800,7 +1898,13 @@ export const UserManagementDashboard: React.FC<UserManagementDashboardProps> = (
                           name="role"
                           value={roleOpt.id}
                           checked={createForm.role === roleOpt.id}
-                          onChange={(e) => setCreateForm({ ...createForm, role: e.target.value })}
+                          onChange={(e) =>
+                            setCreateForm({
+                              ...createForm,
+                              role: e.target.value,
+                              department: roleOpt.defaultDept,
+                            })
+                          }
                           className="text-blue-600 focus:ring-blue-500"
                         />
                       </div>

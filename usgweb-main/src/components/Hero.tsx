@@ -457,7 +457,7 @@ export const Hero: React.FC<HeroProps> = ({
           {/* Item 2: Founded */}
           <div className="flex flex-col items-center border-x border-emerald-800/50 px-2 sm:px-4">
             <span className="text-2xl sm:text-3xl lg:text-4xl font-serif font-black text-amber-400 font-mono-numbers tracking-tight drop-shadow-xs">
-              2011
+              2026
             </span>
             <span className="text-[10px] sm:text-xs tracking-widest uppercase font-extrabold text-slate-300 mt-1">
               {currentLang === 'fr' ? 'Fondée en' : currentLang === 'rw' ? 'Yashinzwe' : 'Founded'}

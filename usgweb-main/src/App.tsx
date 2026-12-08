@@ -89,7 +89,14 @@ import { ChatWidget } from './components/ChatWidget';
 import { Footer } from './components/Footer';
 import { Shield, Phone, ImageIcon, Compass, Settings, LogOut, Quote, Briefcase, Eye, ArrowRight, LayoutGrid, Users, Video, Archive, Layers, UserCheck, Bell, LayoutDashboard } from 'lucide-react';
 import { galleryApi, newsApi, careersApi, applicantsApi, inquiryService, getUploadUrl, clearAuthToken, getAuthToken, settingsApi } from './services/api';
-import { fetchBestEmployees, createBestEmployee, updateBestEmployee, deleteBestEmployee } from './services/bestEmployee.service';
+import {
+  fetchBestEmployees,
+  createBestEmployee,
+  updateBestEmployee,
+  deleteBestEmployee,
+  restoreDefaultBestEmployee,
+  isMongoObjectId,
+} from './services/bestEmployee.service';
 
 export default function App() {
   const [currentLang, setCurrentLang] = useState<Language>(() => {
@@ -209,39 +216,137 @@ export default function App() {
     }
   });
 
-  // ---------- Best Employee of the Year state ----------
-  const [bestEmployee, setBestEmployee] = useState<EmployeeOfTheYear | null>(null);
+  // ---------- Best Employee of the Year (Awardee) state ----------
+  const [bestEmployees, setBestEmployees] = useState<EmployeeOfTheYear[]>(() => {
+    try {
+      const saved = localStorage.getItem('ubumwe_best_employees');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch { }
+    return [];
+  });
+  const [selectedBestEmployeeId, setSelectedBestEmployeeId] = useState<string | null>(null);
 
-  // Load best employee on mount (fallback to initial static data)
-  useEffect(() => {
-    fetchBestEmployees()
-      .then((employees) => setBestEmployee(employees[0] ?? null))
-      .catch(() => {
-        // If backend not reachable, use the bundled initial data
-        setBestEmployee(INITIAL_EMPLOYEE_OF_THE_YEAR ?? null);
-      });
+  const persistBestEmployeesCache = useCallback((list: EmployeeOfTheYear[]) => {
+    try {
+      localStorage.setItem('ubumwe_best_employees', JSON.stringify(list));
+    } catch { }
   }, []);
 
-  // CRUD handlers for admin console
-  const handleCreateEmployeeOfTheYear = async (employee: Omit<EmployeeOfTheYear, '_id'>) => {
-    const created = await createBestEmployee(employee);
-    setBestEmployee(created);
+  const bestEmployee: EmployeeOfTheYear | null =
+    (selectedBestEmployeeId
+      ? bestEmployees.find((e) => e.id === selectedBestEmployeeId)
+      : undefined) ||
+    bestEmployees.find((e) => e.active) ||
+    bestEmployees[0] ||
+    null;
+
+  // Load best employees on mount (fallback to cached/initial static data only if backend unreachable)
+  useEffect(() => {
+    fetchBestEmployees()
+      .then((employees) => {
+        setBestEmployees(employees);
+        persistBestEmployeesCache(employees);
+      })
+      .catch(() => {
+        setBestEmployees((prev) => {
+          if (prev.length > 0) return prev;
+          const fallback = INITIAL_EMPLOYEE_OF_THE_YEAR ? [INITIAL_EMPLOYEE_OF_THE_YEAR] : [];
+          persistBestEmployeesCache(fallback);
+          return fallback;
+        });
+      });
+  }, [persistBestEmployeesCache]);
+
+  // CRUD handlers for About Us & Admin Console
+  const handleCreateEmployeeOfTheYear = async (employee: Omit<EmployeeOfTheYear, 'id'> & { id?: string }) => {
+    let created: EmployeeOfTheYear;
+    try {
+      created = await createBestEmployee(employee);
+    } catch (err) {
+      console.warn('[BestEmployee] Backend create failed, saving locally:', err);
+      created = {
+        ...employee,
+        id: employee.id || `eoty-${Date.now()}`,
+      } as EmployeeOfTheYear;
+    }
+    setBestEmployees((prev) => {
+      const next = [created, ...prev.filter((e) => e.id !== created.id)];
+      persistBestEmployeesCache(next);
+      return next;
+    });
+    setSelectedBestEmployeeId(created.id);
   };
 
-  const handleUpdateEmployeeOfTheYear = async (updates: Partial<EmployeeOfTheYear>) => {
-    if (!bestEmployee?.id) return;
-    const updated = await updateBestEmployee(bestEmployee.id, updates);
-    setBestEmployee(updated);
+  const handleUpdateEmployeeOfTheYear = async (updates: Partial<EmployeeOfTheYear>, targetId?: string) => {
+    const id = targetId || bestEmployee?.id;
+    if (!id) return;
+    const existing = bestEmployees.find((e) => e.id === id) || bestEmployee;
+    let updated: EmployeeOfTheYear;
+
+    try {
+      if (isMongoObjectId(id)) {
+        updated = await updateBestEmployee(id, updates);
+      } else if (existing) {
+        // Promote offline fallback item into MongoDB on first edit
+        const { id: _oldId, ...rest } = { ...existing, ...updates };
+        updated = await createBestEmployee(rest);
+      } else {
+        return;
+      }
+    } catch (err) {
+      console.warn('[BestEmployee] Backend update failed, applying locally:', err);
+      if (!existing) return;
+      updated = { ...existing, ...updates };
+    }
+
+    setBestEmployees((prev) => {
+      const next = prev.map((e) => (e.id === id ? updated : e));
+      persistBestEmployeesCache(next);
+      return next;
+    });
+    setSelectedBestEmployeeId(updated.id);
   };
 
-
-  const handleDeleteBestEmployee = async () => {
-    if (!bestEmployee?.id) return;
-    await deleteBestEmployee(bestEmployee.id);
-    setBestEmployee(null);
+  const handleDeleteBestEmployee = async (targetId?: string) => {
+    const id = targetId || bestEmployee?.id;
+    if (!id) return;
+    if (isMongoObjectId(id)) {
+      try {
+        await deleteBestEmployee(id);
+      } catch (err) {
+        console.warn('[BestEmployee] Backend delete failed, removing locally:', err);
+      }
+    }
+    setBestEmployees((prev) => {
+      const next = prev.filter((e) => e.id !== id);
+      persistBestEmployeesCache(next);
+      if (selectedBestEmployeeId === id) {
+        setSelectedBestEmployeeId(next[0]?.id ?? null);
+      }
+      return next;
+    });
   };
 
   const handleDeleteEmployeeOfTheYear = handleDeleteBestEmployee;
+
+  const handleRestoreDefaultEmployeeOfTheYear = async () => {
+    let restored: EmployeeOfTheYear;
+    try {
+      restored = await restoreDefaultBestEmployee();
+    } catch (err) {
+      console.warn('[BestEmployee] Backend restore failed, using initial data:', err);
+      restored = INITIAL_EMPLOYEE_OF_THE_YEAR;
+    }
+    setBestEmployees((prev) => {
+      const next = [restored, ...prev.filter((e) => e.id !== restored.id)];
+      persistBestEmployeesCache(next);
+      return next;
+    });
+    setSelectedBestEmployeeId(restored.id);
+  };
 
 
 
@@ -1518,7 +1623,10 @@ export default function App() {
     });
   };
 
-  const handleAddSubBranch = (branchId: string, sub: { name: string; sector: string; managerName: string; phone: string }) => {
+  const handleAddSubBranch = (
+    branchId: string,
+    sub: { name: string; sector: string; managerName: string; headTellerName?: string; phone: string }
+  ) => {
     setBranches((prev) =>
       prev.map((b) => {
         if (b.id === branchId) {
@@ -1544,7 +1652,7 @@ export default function App() {
   const handleUpdateSubBranch = (
     branchId: string,
     subId: string,
-    updated: Partial<{ name: string; sector: string; managerName: string; phone: string }>
+    updated: Partial<{ name: string; sector: string; managerName: string; headTellerName?: string; phone: string }>
   ) => {
     setBranches((prev) =>
       prev.map((b) => {
@@ -2333,9 +2441,12 @@ export default function App() {
       onDeleteSocialLink={handleDeleteSocialLink}
       onResetSocialLinks={handleResetSocialLinks}
       employeeOfTheYear={bestEmployee}
+      bestEmployees={bestEmployees}
+      onSelectEmployeeOfTheYear={setSelectedBestEmployeeId}
       onCreateEmployeeOfTheYear={handleCreateEmployeeOfTheYear}
       onUpdateEmployeeOfTheYear={handleUpdateEmployeeOfTheYear}
       onDeleteEmployeeOfTheYear={handleDeleteEmployeeOfTheYear}
+      onRestoreDefaultEmployeeOfTheYear={handleRestoreDefaultEmployeeOfTheYear}
     />
   );
 
@@ -2527,9 +2638,12 @@ export default function App() {
                  onUpdateManagerMessage={handleUpdateManagerMessage}
                  onDeleteValue={handleDeleteAboutValue}
                  employeeOfTheYear={bestEmployee}
+                 bestEmployees={bestEmployees}
+                 onSelectEmployeeOfTheYear={setSelectedBestEmployeeId}
                  onUpdateEmployeeOfTheYear={handleUpdateEmployeeOfTheYear}
                  onCreateEmployeeOfTheYear={handleCreateEmployeeOfTheYear}
                  onDeleteEmployeeOfTheYear={handleDeleteEmployeeOfTheYear}
+                 onRestoreDefaultEmployeeOfTheYear={handleRestoreDefaultEmployeeOfTheYear}
                />
 
             )}
@@ -2622,11 +2736,14 @@ export default function App() {
             {(activeView === 'employee-of-the-year' || activeView === 'best-employee') && (
               <BestEmployeeCard
                 employee={bestEmployee}
+                employees={bestEmployees}
+                onSelectEmployee={setSelectedBestEmployeeId}
                 currentLang={currentLang}
                 isAdmin={canAccessLeadership || canAccessIT || isHRUser || isDAFUser}
                 onUpdateEmployee={handleUpdateEmployeeOfTheYear}
                 onDeleteEmployee={handleDeleteEmployeeOfTheYear}
                 onCreateEmployee={handleCreateEmployeeOfTheYear}
+                onRestoreDefaultEmployee={handleRestoreDefaultEmployeeOfTheYear}
                 variant="section"
               />
             )}

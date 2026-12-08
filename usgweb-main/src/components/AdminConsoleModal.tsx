@@ -118,6 +118,7 @@ import { ImigongoRibbon } from './ImigongoPattern';
 import { ApplicantFeedbackModal } from './ApplicantFeedbackModal';
 import { ApplicantDossierModal } from './ApplicantDossierModal';
 import { exportApplicantsToExcel, exportApplicantsToPDF, normalizeApplicantStatus } from '../utils/applicantExport';
+import { uploadBestEmployeePhoto } from '../services/bestEmployee.service';
 
 
 interface AdminConsoleModalProps {
@@ -163,8 +164,15 @@ interface AdminConsoleModalProps {
   onAddBranch: (branch: Omit<BranchOutpost, 'id'>) => void;
   onUpdateBranch: (id: string, updated: Partial<BranchOutpost>) => void;
   onDeleteBranch: (id: string) => void;
-  onAddSubBranch: (branchId: string, sub: { name: string; sector: string; managerName: string; phone: string }) => void;
-  onUpdateSubBranch?: (branchId: string, subId: string, updated: Partial<{ name: string; sector: string; managerName: string; phone: string }>) => void;
+  onAddSubBranch: (
+    branchId: string,
+    sub: { name: string; sector: string; managerName: string; headTellerName?: string; phone: string }
+  ) => void;
+  onUpdateSubBranch?: (
+    branchId: string,
+    subId: string,
+    updated: Partial<{ name: string; sector: string; managerName: string; headTellerName?: string; phone: string }>
+  ) => void;
   onDeleteSubBranch: (branchId: string, subId: string) => void;
   employmentTypes?: EmploymentTypeItem[];
   onAddEmploymentType?: (emp: Omit<EmploymentTypeItem, 'id'>) => void;
@@ -195,9 +203,12 @@ interface AdminConsoleModalProps {
   onUpdateAboutValue?: (id: string, updated: Partial<AboutValueItem>) => void;
   onDeleteAboutValue?: (id: string) => void;
   employeeOfTheYear?: EmployeeOfTheYear | null;
-  onUpdateEmployeeOfTheYear?: (updates: Partial<EmployeeOfTheYear>) => void;
-  onCreateEmployeeOfTheYear?: (employee: EmployeeOfTheYear) => void;
-  onDeleteEmployeeOfTheYear?: () => void;
+  bestEmployees?: EmployeeOfTheYear[];
+  onSelectEmployeeOfTheYear?: (id: string) => void;
+  onUpdateEmployeeOfTheYear?: (updates: Partial<EmployeeOfTheYear>, id?: string) => Promise<void> | void;
+  onCreateEmployeeOfTheYear?: (employee: EmployeeOfTheYear) => Promise<void> | void;
+  onDeleteEmployeeOfTheYear?: (id?: string) => Promise<void> | void;
+  onRestoreDefaultEmployeeOfTheYear?: () => Promise<void> | void;
   contactInquiries: ContactInquiry[];
   onAddContactInquiry?: (inq: Omit<ContactInquiry, 'id'>) => void;
   onUpdateContactInquiry?: (id: string, updated: Partial<ContactInquiry>) => void;
@@ -315,9 +326,12 @@ export const AdminConsoleModal: React.FC<AdminConsoleModalProps> = ({
   onUpdateAboutValue,
   onDeleteAboutValue,
   employeeOfTheYear,
+  bestEmployees = [],
+  onSelectEmployeeOfTheYear,
   onUpdateEmployeeOfTheYear,
   onCreateEmployeeOfTheYear,
   onDeleteEmployeeOfTheYear,
+  onRestoreDefaultEmployeeOfTheYear,
   contactInquiries,
   onAddContactInquiry,
   onUpdateContactInquiry,
@@ -595,7 +609,7 @@ export const AdminConsoleModal: React.FC<AdminConsoleModalProps> = ({
   const [isMomentFormOpen, setIsMomentFormOpen] = useState(false);
   const [editingMomentId, setEditingMomentId] = useState<string | null>(null);
   const [momentTitle, setMomentTitle] = useState('');
-  const [momentDate, setMomentDate] = useState('October 2026');
+  const [momentDate, setMomentDate] = useState('');
   const [momentCategory, setMomentCategory] = useState<InstitutionMoment['category']>('award');
   const [momentImg, setMomentImg] = useState('/src/assets/images/moment_cooperative_award_1791994900000.jpg');
   const [momentCaption, setMomentCaption] = useState('');
@@ -625,6 +639,25 @@ export const AdminConsoleModal: React.FC<AdminConsoleModalProps> = ({
   const [branchSector, setBranchSector] = useState('');
   const [branchManager, setBranchManager] = useState('');
   const [branchPhone, setBranchPhone] = useState('');
+
+  // Sub-Branch inline CRUD form state
+  const [activeSubBranchParentId, setActiveSubBranchParentId] = useState<string | null>(null);
+  const [editingSubBranchId, setEditingSubBranchId] = useState<string | null>(null);
+  const [subBranchName, setSubBranchName] = useState('');
+  const [subBranchSector, setSubBranchSector] = useState('');
+  const [subBranchManager, setSubBranchManager] = useState('');
+  const [subBranchHeadTeller, setSubBranchHeadTeller] = useState('');
+  const [subBranchPhone, setSubBranchPhone] = useState('');
+
+  const resetSubBranchForm = () => {
+    setActiveSubBranchParentId(null);
+    setEditingSubBranchId(null);
+    setSubBranchName('');
+    setSubBranchSector('');
+    setSubBranchManager('');
+    setSubBranchHeadTeller('');
+    setSubBranchPhone('');
+  };
 
   // Employment Type form state
   const [isEmpTypeFormOpen, setIsEmpTypeFormOpen] = useState(false);
@@ -840,6 +873,7 @@ export const AdminConsoleModal: React.FC<AdminConsoleModalProps> = ({
 
   // Best Employee of the Year CRUD state in Admin Console
   const [isEotyFormOpen, setIsEotyFormOpen] = useState(false);
+  const [editingEotyId, setEditingEotyId] = useState<string | null>(null);
   const [eotyFormName, setEotyFormName] = useState(employeeOfTheYear?.name || '');
   const [eotyFormRoleEn, setEotyFormRoleEn] = useState(employeeOfTheYear?.roleEn || '');
   const [eotyFormRoleRw, setEotyFormRoleRw] = useState(employeeOfTheYear?.roleRw || '');
@@ -853,10 +887,49 @@ export const AdminConsoleModal: React.FC<AdminConsoleModalProps> = ({
   const [eotyFormCitationFr, setEotyFormCitationFr] = useState(employeeOfTheYear?.citationFr || '');
   const [eotyFormImageUrl, setEotyFormImageUrl] = useState(employeeOfTheYear?.imageUrl || '');
   const [eotyFormActive, setEotyFormActive] = useState(employeeOfTheYear?.active ?? true);
-  const [eotyConfirmDelete, setEotyConfirmDelete] = useState(false);
+  const [eotyConfirmDeleteId, setEotyConfirmDeleteId] = useState<string | null>(null);
+  const [eotySaving, setEotySaving] = useState(false);
+  const [eotyUploadingPhoto, setEotyUploadingPhoto] = useState(false);
+  const [eotyNotice, setEotyNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  const openEotyCreateForm = () => {
+    setEditingEotyId(null);
+    setEotyFormName('');
+    setEotyFormRoleEn('');
+    setEotyFormRoleRw('');
+    setEotyFormRoleFr('');
+    setEotyFormDeptEn('');
+    setEotyFormDeptRw('');
+    setEotyFormYear(new Date().getFullYear().toString());
+    setEotyFormMetric('');
+    setEotyFormCitationEn('');
+    setEotyFormCitationRw('');
+    setEotyFormCitationFr('');
+    setEotyFormImageUrl('/src/assets/images/farmers_cooperative_1791989969904.jpg');
+    setEotyFormActive(true);
+    setIsEotyFormOpen(true);
+  };
+
+  const openEotyEditForm = (target: EmployeeOfTheYear) => {
+    setEditingEotyId(target.id);
+    setEotyFormName(target.name);
+    setEotyFormRoleEn(target.roleEn);
+    setEotyFormRoleRw(target.roleRw || '');
+    setEotyFormRoleFr(target.roleFr || '');
+    setEotyFormDeptEn(target.departmentEn);
+    setEotyFormDeptRw(target.departmentRw || '');
+    setEotyFormYear(target.year);
+    setEotyFormMetric(target.achievementMetric || '');
+    setEotyFormCitationEn(target.citationEn);
+    setEotyFormCitationRw(target.citationRw || '');
+    setEotyFormCitationFr(target.citationFr || '');
+    setEotyFormImageUrl(target.imageUrl);
+    setEotyFormActive(target.active ?? true);
+    setIsEotyFormOpen(true);
+  };
 
   useEffect(() => {
-    if (employeeOfTheYear) {
+    if (employeeOfTheYear && !isEotyFormOpen) {
       setEotyFormName(employeeOfTheYear.name);
       setEotyFormRoleEn(employeeOfTheYear.roleEn);
       setEotyFormRoleRw(employeeOfTheYear.roleRw || '');
@@ -871,7 +944,7 @@ export const AdminConsoleModal: React.FC<AdminConsoleModalProps> = ({
       setEotyFormImageUrl(employeeOfTheYear.imageUrl);
       setEotyFormActive(employeeOfTheYear.active ?? true);
     }
-  }, [employeeOfTheYear, isOpen]);
+  }, [employeeOfTheYear, isOpen, isEotyFormOpen]);
 
   // About Core Value Item CRUD
   const [isValueFormOpen, setIsValueFormOpen] = useState(false);
@@ -911,7 +984,7 @@ export const AdminConsoleModal: React.FC<AdminConsoleModalProps> = ({
   const [msgBodyRw, setMsgBodyRw] = useState('');
   const [msgAuthorName, setMsgAuthorName] = useState('Mbitsemunda Phocas');
   const [msgAuthorRole, setMsgAuthorRole] = useState('General Manager, UBUMWE SACCO GAKENKE');
-  const [msgDate, setMsgDate] = useState('October 2026');
+  const [msgDate, setMsgDate] = useState('');
   const [msgShowHome, setMsgShowHome] = useState(true);
   const [msgShowAbout, setMsgShowAbout] = useState(false);
   const [msgActive, setMsgActive] = useState(true);
@@ -925,7 +998,7 @@ export const AdminConsoleModal: React.FC<AdminConsoleModalProps> = ({
     setMsgBodyRw('');
     setMsgAuthorName('Mbitsemunda Phocas');
     setMsgAuthorRole('General Manager, UBUMWE SACCO GAKENKE');
-    setMsgDate('October 2026');
+    setMsgDate('');
     setMsgShowHome(true);
     setMsgShowAbout(false);
     setMsgActive(true);
@@ -961,7 +1034,7 @@ export const AdminConsoleModal: React.FC<AdminConsoleModalProps> = ({
         bodyRw: msgBodyRw.trim() || msgBodyEn.trim(),
         authorName: msgAuthorName.trim() || 'General Manager',
         authorRole: msgAuthorRole.trim() || 'UBUMWE SACCO GAKENKE',
-        date: msgDate.trim() || 'October 2026',
+        date: msgDate.trim(),
         showOnHome: msgShowHome,
         showOnAbout: msgShowAbout,
         active: msgActive,
@@ -975,7 +1048,7 @@ export const AdminConsoleModal: React.FC<AdminConsoleModalProps> = ({
         bodyRw: msgBodyRw.trim() || msgBodyEn.trim(),
         authorName: msgAuthorName.trim() || 'General Manager',
         authorRole: msgAuthorRole.trim() || 'UBUMWE SACCO GAKENKE',
-        date: msgDate.trim() || 'October 2026',
+        date: msgDate.trim(),
         showOnHome: msgShowHome,
         showOnAbout: msgShowAbout,
         active: msgActive,
@@ -1105,7 +1178,7 @@ export const AdminConsoleModal: React.FC<AdminConsoleModalProps> = ({
   const handleOpenAddMoment = () => {
     setEditingMomentId(null);
     setMomentTitle('');
-    setMomentDate('October 2026');
+    setMomentDate('');
     setMomentCategory('award');
     setMomentImg('/src/assets/images/moment_cooperative_award_1791994900000.jpg');
     setMomentCaption('');
@@ -3816,360 +3889,476 @@ export const AdminConsoleModal: React.FC<AdminConsoleModalProps> = ({
                 </div>
 
                 {/* Best Employee of the Year (Staff Excellence Award) CRUD */}
-                <div className="p-5 bg-white border border-slate-200 rounded-2xl shadow-xs space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-9 h-9 rounded-xl bg-amber-100 border border-amber-300 flex items-center justify-center text-amber-600 shadow-xs">
-                        <Trophy className="w-5 h-5" />
-                      </div>
-                      <div>
-                        <h5 className="font-extrabold text-slate-900 text-sm flex items-center gap-2">
-                          <span>Best Employee of the Year</span>
-                          <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold border border-amber-300/60">
-                            About Us Section
-                          </span>
-                        </h5>
-                        <p className="text-xs text-slate-500 mt-0.5">
-                          Annual staff recognition spotlight featured prominently in the About Us section.
-                        </p>
-                      </div>
-                    </div>
+                {(() => {
+                  const eotyList = bestEmployees.length > 0 ? bestEmployees : employeeOfTheYear ? [employeeOfTheYear] : [];
+                  return (
+                    <div className="p-5 bg-white border border-slate-200 rounded-2xl shadow-xs space-y-4">
+                      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+                        <div className="flex items-center gap-2.5">
+                          <div className="w-9 h-9 rounded-xl bg-amber-100 border border-amber-300 flex items-center justify-center text-amber-600 shadow-xs">
+                            <Trophy className="w-5 h-5" />
+                          </div>
+                          <div>
+                            <h5 className="font-extrabold text-slate-900 text-sm flex items-center gap-2">
+                              <span>Best Employee of the Year ({eotyList.length})</span>
+                              <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold border border-amber-300/60">
+                                About Us Section
+                              </span>
+                            </h5>
+                            <p className="text-xs text-slate-500 mt-0.5">
+                              Create, edit, publish/hide, or delete staff awardees featured in the About Us section.
+                            </p>
+                          </div>
+                        </div>
 
-                    <div className="flex items-center gap-2">
-                      {employeeOfTheYear ? (
-                        <>
+                        <div className="flex flex-wrap items-center gap-2">
                           <button
                             type="button"
-                            onClick={() => {
-                              if (onUpdateEmployeeOfTheYear) {
-                                onUpdateEmployeeOfTheYear({ active: !employeeOfTheYear.active });
-                              }
-                            }}
-                            className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer border transition-colors shadow-xs ${
-                              employeeOfTheYear.active
-                                ? 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-300'
-                                : 'bg-emerald-100 hover:bg-emerald-200 text-emerald-800 border-emerald-300'
-                            }`}
+                            onClick={openEotyCreateForm}
+                            className="px-4 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black rounded-xl text-xs flex items-center gap-1.5 shadow-sm cursor-pointer transition-colors"
                           >
-                            {employeeOfTheYear.active ? 'Hide from About Us' : 'Publish to About Us'}
+                            <Plus className="w-4 h-4" />
+                            <span>Add New Awardee</span>
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => setIsEotyFormOpen(!isEotyFormOpen)}
-                            className="px-3.5 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black rounded-xl text-xs flex items-center gap-1.5 shadow-sm cursor-pointer transition-colors"
-                          >
-                            <Edit2 className="w-3.5 h-3.5" />
-                            <span>{isEotyFormOpen ? 'Close Editor' : 'Edit Awardee'}</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setEotyConfirmDelete(true)}
-                            className="px-2.5 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs font-bold cursor-pointer transition-colors"
-                            title="Remove Awardee"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEotyFormName('');
-                            setEotyFormRoleEn('');
-                            setEotyFormRoleRw('');
-                            setEotyFormDeptEn('');
-                            setEotyFormDeptRw('');
-                            setEotyFormYear(new Date().getFullYear().toString());
-                            setEotyFormMetric('');
-                            setEotyFormCitationEn('');
-                            setEotyFormCitationRw('');
-                            setEotyFormImageUrl('/src/assets/images/farmers_cooperative_1791989969904.jpg');
-                            setEotyFormActive(true);
-                            setIsEotyFormOpen(true);
-                          }}
-                          className="px-4 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black rounded-xl text-xs flex items-center gap-1.5 shadow-md cursor-pointer transition-colors"
+                          {eotyList.length === 0 && onRestoreDefaultEmployeeOfTheYear && (
+                            <button
+                              type="button"
+                              disabled={eotySaving}
+                              onClick={async () => {
+                                setEotySaving(true);
+                                try {
+                                  await onRestoreDefaultEmployeeOfTheYear();
+                                  setEotyNotice({ type: 'success', text: 'Sample awardee restored.' });
+                                } catch (err) {
+                                  setEotyNotice({ type: 'error', text: (err as Error)?.message || 'Failed to restore sample.' });
+                                } finally {
+                                  setEotySaving(false);
+                                }
+                              }}
+                              className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 font-bold rounded-xl text-xs flex items-center gap-1.5 cursor-pointer"
+                            >
+                              <RotateCcw className="w-3.5 h-3.5" />
+                              <span>Restore Sample</span>
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      {eotyNotice && (
+                        <div
+                          className={`p-3 rounded-xl text-xs font-bold flex items-center justify-between border ${
+                            eotyNotice.type === 'success'
+                              ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                              : 'bg-rose-50 border-rose-200 text-rose-800'
+                          }`}
                         >
-                          <Plus className="w-4 h-4" />
-                          <span>Add Best Employee</span>
-                        </button>
+                          <span>{eotyNotice.text}</span>
+                          <button type="button" onClick={() => setEotyNotice(null)} className="cursor-pointer opacity-70 hover:opacity-100">
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      )}
+
+                      {/* Delete Confirmation Alert */}
+                      {eotyConfirmDeleteId && (
+                        <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-800 flex items-center justify-between gap-3">
+                          <span>Are you sure you want to permanently remove this Best Employee awardee from About Us?</span>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <button
+                              type="button"
+                              disabled={eotySaving}
+                              onClick={() => setEotyConfirmDeleteId(null)}
+                              className="px-2.5 py-1 bg-white border border-slate-300 rounded-lg text-slate-600 font-bold hover:bg-slate-50 cursor-pointer"
+                            >
+                              Cancel
+                            </button>
+                            <button
+                              type="button"
+                              disabled={eotySaving}
+                              onClick={async () => {
+                                setEotySaving(true);
+                                try {
+                                  if (onDeleteEmployeeOfTheYear) {
+                                    await onDeleteEmployeeOfTheYear(eotyConfirmDeleteId);
+                                  } else if (onUpdateEmployeeOfTheYear) {
+                                    await onUpdateEmployeeOfTheYear({ active: false }, eotyConfirmDeleteId);
+                                  }
+                                  setEotyNotice({ type: 'success', text: 'Awardee deleted.' });
+                                } catch (err) {
+                                  setEotyNotice({ type: 'error', text: (err as Error)?.message || 'Delete failed.' });
+                                } finally {
+                                  setEotySaving(false);
+                                  setEotyConfirmDeleteId(null);
+                                  if (editingEotyId === eotyConfirmDeleteId) {
+                                    setIsEotyFormOpen(false);
+                                    setEditingEotyId(null);
+                                  }
+                                }
+                              }}
+                              className="px-2.5 py-1 bg-rose-600 text-white rounded-lg font-bold hover:bg-rose-500 cursor-pointer"
+                            >
+                              {eotySaving ? 'Removing...' : 'Yes, Remove'}
+                            </button>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Awardees List */}
+                      {!isEotyFormOpen && eotyList.length > 0 && (
+                        <div className="space-y-3">
+                          {eotyList.map((awardee) => {
+                            const isFeatured = employeeOfTheYear?.id === awardee.id;
+                            return (
+                              <div
+                                key={awardee.id}
+                                className={`p-4 rounded-xl border flex flex-col sm:flex-row items-start sm:items-center gap-4 transition-colors ${
+                                  isFeatured ? 'bg-amber-50/40 border-amber-300' : 'bg-slate-50 border-slate-200'
+                                }`}
+                              >
+                                <div className="w-16 h-16 rounded-2xl overflow-hidden border-2 border-amber-400 bg-slate-200 shrink-0 shadow-sm relative">
+                                  {awardee.imageUrl ? (
+                                    <img
+                                      src={awardee.imageUrl}
+                                      alt={awardee.name}
+                                      className="w-full h-full object-cover"
+                                    />
+                                  ) : (
+                                    <div className="w-full h-full flex items-center justify-center text-slate-400 font-bold text-xs">
+                                      No Photo
+                                    </div>
+                                  )}
+                                </div>
+
+                                <div className="flex-1 space-y-1 min-w-0">
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <span className="font-extrabold text-slate-900 text-sm">{awardee.name}</span>
+                                    <span className="px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 font-black text-[10px]">
+                                      {awardee.year}
+                                    </span>
+                                    <span
+                                      className={`px-2 py-0.5 rounded-full font-bold text-[10px] ${
+                                        awardee.active
+                                          ? 'bg-emerald-100 text-emerald-800'
+                                          : 'bg-rose-100 text-rose-800'
+                                      }`}
+                                    >
+                                      {awardee.active ? 'Active on About Us' : 'Hidden'}
+                                    </span>
+                                    {isFeatured && (
+                                      <span className="px-2 py-0.5 rounded-full bg-slate-900 text-amber-300 font-bold text-[10px]">
+                                        Featured
+                                      </span>
+                                    )}
+                                  </div>
+                                  <p className="text-xs font-bold text-slate-700">{awardee.roleEn}</p>
+                                  <p className="text-[11px] text-slate-500">{awardee.departmentEn}</p>
+                                  {awardee.achievementMetric && (
+                                    <p className="text-[11px] text-emerald-700 font-semibold">{awardee.achievementMetric}</p>
+                                  )}
+                                  <p className="text-[11px] text-slate-600 italic line-clamp-2 mt-1">"{awardee.citationEn}"</p>
+                                </div>
+
+                                <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                                  {!isFeatured && onSelectEmployeeOfTheYear && (
+                                    <button
+                                      type="button"
+                                      onClick={() => onSelectEmployeeOfTheYear(awardee.id)}
+                                      className="px-2.5 py-1.5 bg-white hover:bg-amber-50 text-slate-700 border border-slate-300 rounded-xl text-xs font-bold cursor-pointer"
+                                    >
+                                      Showcase
+                                    </button>
+                                  )}
+                                  <button
+                                    type="button"
+                                    disabled={eotySaving}
+                                    onClick={async () => {
+                                      if (!onUpdateEmployeeOfTheYear) return;
+                                      setEotySaving(true);
+                                      try {
+                                        await onUpdateEmployeeOfTheYear({ active: !awardee.active }, awardee.id);
+                                      } finally {
+                                        setEotySaving(false);
+                                      }
+                                    }}
+                                    className={`px-2.5 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1 cursor-pointer border transition-colors ${
+                                      awardee.active
+                                        ? 'bg-white hover:bg-slate-100 text-slate-700 border-slate-300'
+                                        : 'bg-emerald-100 hover:bg-emerald-200 text-emerald-800 border-emerald-300'
+                                    }`}
+                                  >
+                                    {awardee.active ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                                    <span>{awardee.active ? 'Hide' : 'Publish'}</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => openEotyEditForm(awardee)}
+                                    className="px-3 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black rounded-xl text-xs flex items-center gap-1 cursor-pointer"
+                                  >
+                                    <Edit2 className="w-3.5 h-3.5" />
+                                    <span>Edit</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setEotyConfirmDeleteId(awardee.id)}
+                                    className="px-2.5 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs font-bold cursor-pointer"
+                                    title="Remove Awardee"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+
+                      {/* Empty state when no awardee */}
+                      {eotyList.length === 0 && !isEotyFormOpen && (
+                        <div className="p-6 bg-slate-50 border border-dashed border-slate-300 rounded-xl text-center space-y-2">
+                          <p className="text-xs text-slate-500">No Employee of the Year is currently showcased. Click "Add New Awardee" to create one.</p>
+                        </div>
+                      )}
+
+                      {/* Edit / Create Form */}
+                      {isEotyFormOpen && (
+                        <form
+                          onSubmit={async (e) => {
+                            e.preventDefault();
+                            if (!eotyFormName.trim() || !eotyFormRoleEn.trim() || !eotyFormDeptEn.trim()) return;
+
+                            setEotySaving(true);
+                            const payload: EmployeeOfTheYear = {
+                              id: editingEotyId || `eoty-${Date.now()}`,
+                              name: eotyFormName.trim(),
+                              roleEn: eotyFormRoleEn.trim(),
+                              roleRw: eotyFormRoleRw.trim() || eotyFormRoleEn.trim(),
+                              roleFr: eotyFormRoleFr.trim() || eotyFormRoleEn.trim(),
+                              departmentEn: eotyFormDeptEn.trim(),
+                              departmentRw: eotyFormDeptRw.trim() || eotyFormDeptEn.trim(),
+                              year: eotyFormYear.trim() || new Date().getFullYear().toString(),
+                              achievementMetric: eotyFormMetric.trim(),
+                              citationEn: eotyFormCitationEn.trim(),
+                              citationRw: eotyFormCitationRw.trim() || eotyFormCitationEn.trim(),
+                              citationFr: eotyFormCitationFr.trim() || eotyFormCitationEn.trim(),
+                              imageUrl: eotyFormImageUrl.trim() || '/src/assets/images/farmers_cooperative_1791989969904.jpg',
+                              active: eotyFormActive,
+                            };
+
+                            try {
+                              if (editingEotyId && onUpdateEmployeeOfTheYear) {
+                                await onUpdateEmployeeOfTheYear(payload, editingEotyId);
+                                setEotyNotice({ type: 'success', text: 'Awardee updated successfully.' });
+                              } else if (onCreateEmployeeOfTheYear) {
+                                await onCreateEmployeeOfTheYear(payload);
+                                setEotyNotice({ type: 'success', text: 'New awardee created and published.' });
+                              } else if (onUpdateEmployeeOfTheYear) {
+                                await onUpdateEmployeeOfTheYear(payload);
+                              }
+                              setIsEotyFormOpen(false);
+                              setEditingEotyId(null);
+                            } catch (err) {
+                              setEotyNotice({ type: 'error', text: (err as Error)?.message || 'Failed to save awardee.' });
+                            } finally {
+                              setEotySaving(false);
+                            }
+                          }}
+                          className="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-4"
+                        >
+                          <div className="flex items-center justify-between pb-2 border-b border-slate-200">
+                            <span className="font-bold text-slate-800 text-xs">
+                              {editingEotyId ? 'Edit Best Employee of the Year' : 'Nominate New Best Employee of the Year'}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setIsEotyFormOpen(false);
+                                setEditingEotyId(null);
+                              }}
+                              className="text-slate-400 hover:text-slate-600 text-xs font-bold cursor-pointer"
+                            >
+                              Close
+                            </button>
+                          </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div className="sm:col-span-2">
+                              <label className="block text-xs font-bold text-slate-700 mb-1">Employee Full Name *</label>
+                              <input
+                                type="text"
+                                required
+                                value={eotyFormName}
+                                onChange={(e) => setEotyFormName(e.target.value)}
+                                placeholder="e.g. Mukandayisenga Chantal"
+                                className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm focus:outline-none focus:border-amber-500"
+                              />
+                            </div>
+
+                            <div>
+                              <label className="block text-xs font-bold text-slate-700 mb-1">Role / Job Title (EN) *</label>
+                              <input
+                                type="text"
+                                required
+                                value={eotyFormRoleEn}
+                                onChange={(e) => setEotyFormRoleEn(e.target.value)}
+                                placeholder="e.g. Senior Credit Officer"
+                                className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm focus:outline-none focus:border-amber-500"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-xs font-bold text-slate-700 mb-1">Role / Job Title (RW)</label>
+                              <input
+                                type="text"
+                                value={eotyFormRoleRw}
+                                onChange={(e) => setEotyFormRoleRw(e.target.value)}
+                                placeholder="Umukozi Mukuru Ushinzwe..."
+                                className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm focus:outline-none focus:border-amber-500"
+                              />
+                            </div>
+
+                            <div>
+                              <label className="block text-xs font-bold text-slate-700 mb-1">Department & Branch (EN) *</label>
+                              <input
+                                type="text"
+                                required
+                                value={eotyFormDeptEn}
+                                onChange={(e) => setEotyFormDeptEn(e.target.value)}
+                                placeholder="e.g. Credit Operations — Gakenke Branch"
+                                className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm focus:outline-none focus:border-amber-500"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-xs font-bold text-slate-700 mb-1">Award Year *</label>
+                              <input
+                                type="text"
+                                required
+                                value={eotyFormYear}
+                                onChange={(e) => setEotyFormYear(e.target.value)}
+                                placeholder="e.g. 2026"
+                                className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm focus:outline-none focus:border-amber-500"
+                              />
+                            </div>
+
+                            <div className="sm:col-span-2">
+                              <label className="block text-xs font-bold text-slate-700 mb-1">Key Achievement Metric</label>
+                              <input
+                                type="text"
+                                value={eotyFormMetric}
+                                onChange={(e) => setEotyFormMetric(e.target.value)}
+                                placeholder="e.g. 99.8% Recovery · 420+ Farmers Supported"
+                                className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm focus:outline-none focus:border-amber-500"
+                              />
+                            </div>
+
+                            <div className="sm:col-span-2">
+                              <label className="block text-xs font-bold text-slate-700 mb-1">Official Award Citation (EN) *</label>
+                              <textarea
+                                rows={3}
+                                required
+                                value={eotyFormCitationEn}
+                                onChange={(e) => setEotyFormCitationEn(e.target.value)}
+                                placeholder="Awarded for extraordinary dedication to smallholder farmers..."
+                                className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm focus:outline-none focus:border-amber-500"
+                              />
+                            </div>
+
+                            <div className="sm:col-span-2">
+                              <label className="block text-xs font-bold text-slate-700 mb-1">Citation (RW)</label>
+                              <textarea
+                                rows={3}
+                                value={eotyFormCitationRw}
+                                onChange={(e) => setEotyFormCitationRw(e.target.value)}
+                                placeholder="Yahawe iki gihembo kubera ubwitange bidasanzwe..."
+                                className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm focus:outline-none focus:border-amber-500"
+                              />
+                            </div>
+
+                            <div className="sm:col-span-2">
+                              <label className="block text-xs font-bold text-slate-700 mb-1">Awardee Photo</label>
+                              <div className="flex flex-col sm:flex-row gap-2">
+                                <input
+                                  type="text"
+                                  value={eotyFormImageUrl}
+                                  onChange={(e) => setEotyFormImageUrl(e.target.value)}
+                                  placeholder="Image URL or upload"
+                                  className="flex-1 px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm focus:outline-none focus:border-amber-500"
+                                />
+                                <label className="px-3.5 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer shrink-0">
+                                  <Upload className="w-3.5 h-3.5" />
+                                  <span>{eotyUploadingPhoto ? 'Uploading...' : 'Upload Photo'}</span>
+                                  <input
+                                    type="file"
+                                    accept="image/*"
+                                    disabled={eotyUploadingPhoto}
+                                    className="hidden"
+                                    onChange={async (e) => {
+                                      const file = e.target.files?.[0];
+                                      e.target.value = '';
+                                      if (!file) return;
+                                      setEotyUploadingPhoto(true);
+                                      try {
+                                        const url = await uploadBestEmployeePhoto(file);
+                                        setEotyFormImageUrl(url);
+                                      } catch (err) {
+                                        setEotyNotice({ type: 'error', text: (err as Error)?.message || 'Photo upload failed.' });
+                                      } finally {
+                                        setEotyUploadingPhoto(false);
+                                      }
+                                    }}
+                                  />
+                                </label>
+                              </div>
+                              {eotyFormImageUrl && (
+                                <div className="mt-2 flex items-center gap-3">
+                                  <img
+                                    src={eotyFormImageUrl}
+                                    alt="Awardee preview"
+                                    className="w-14 h-14 rounded-xl object-cover border border-amber-400"
+                                  />
+                                  <span className="text-[11px] text-slate-500 truncate max-w-xs">{eotyFormImageUrl}</span>
+                                </div>
+                              )}
+                            </div>
+
+                            <div className="sm:col-span-2 flex items-center gap-2 pt-1">
+                              <input
+                                type="checkbox"
+                                id="eotyActiveCheck"
+                                checked={eotyFormActive}
+                                onChange={(e) => setEotyFormActive(e.target.checked)}
+                                className="w-4 h-4 text-emerald-600 rounded border-slate-300"
+                              />
+                              <label htmlFor="eotyActiveCheck" className="text-xs text-slate-700 font-bold cursor-pointer">
+                                Active (Showcase prominently on the About Us page)
+                              </label>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-200">
+                            <button
+                              type="button"
+                              disabled={eotySaving}
+                              onClick={() => {
+                                setIsEotyFormOpen(false);
+                                setEditingEotyId(null);
+                              }}
+                              className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs cursor-pointer"
+                            >
+                              Cancel
+                            </button>
+                            <button
+                              type="submit"
+                              disabled={eotySaving || eotyUploadingPhoto}
+                              className="px-5 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black rounded-xl text-xs shadow-sm cursor-pointer flex items-center gap-1.5 transition-colors disabled:opacity-60"
+                            >
+                              <Check className="w-3.5 h-3.5" />
+                              <span>{eotySaving ? 'Saving...' : editingEotyId ? 'Save Awardee Changes' : 'Create & Publish Awardee'}</span>
+                            </button>
+                          </div>
+                        </form>
                       )}
                     </div>
-                  </div>
-
-                  {/* Delete Confirmation Alert */}
-                  {eotyConfirmDelete && (
-                    <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-800 flex items-center justify-between gap-3">
-                      <span>Are you sure you want to remove the Best Employee of the Year from About Us?</span>
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => setEotyConfirmDelete(false)}
-                          className="px-2.5 py-1 bg-white border border-slate-300 rounded-lg text-slate-600 font-bold hover:bg-slate-50 cursor-pointer"
-                        >
-                          Cancel
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (onDeleteEmployeeOfTheYear) {
-                              onDeleteEmployeeOfTheYear();
-                            } else if (onUpdateEmployeeOfTheYear) {
-                              onUpdateEmployeeOfTheYear({ active: false });
-                            }
-                            setEotyConfirmDelete(false);
-                            setIsEotyFormOpen(false);
-                          }}
-                          className="px-2.5 py-1 bg-rose-600 text-white rounded-lg font-bold hover:bg-rose-500 cursor-pointer"
-                        >
-                          Yes, Remove
-                        </button>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Current Awardee Summary Card */}
-                  {employeeOfTheYear && !isEotyFormOpen && (
-                    <div className="p-4 bg-slate-50 border border-slate-200 rounded-xl flex flex-col sm:flex-row items-start sm:items-center gap-4">
-                      <div className="w-16 h-16 rounded-2xl overflow-hidden border-2 border-amber-400 bg-slate-200 shrink-0 shadow-sm relative">
-                        {employeeOfTheYear.imageUrl ? (
-                          <img
-                            src={employeeOfTheYear.imageUrl}
-                            alt={employeeOfTheYear.name}
-                            className="w-full h-full object-cover"
-                          />
-                        ) : (
-                          <div className="w-full h-full flex items-center justify-center text-slate-400 font-bold text-xs">
-                            No Photo
-                          </div>
-                        )}
-                      </div>
-
-                      <div className="flex-1 space-y-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-extrabold text-slate-900 text-sm">{employeeOfTheYear.name}</span>
-                          <span className="px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 font-black text-[10px]">
-                            {employeeOfTheYear.year}
-                          </span>
-                          <span
-                            className={`px-2 py-0.5 rounded-full font-bold text-[10px] ${
-                              employeeOfTheYear.active
-                                ? 'bg-emerald-100 text-emerald-800'
-                                : 'bg-rose-100 text-rose-800'
-                            }`}
-                          >
-                            {employeeOfTheYear.active ? 'Active on About Us' : 'Hidden'}
-                          </span>
-                        </div>
-                        <p className="text-xs font-bold text-slate-700">{employeeOfTheYear.roleEn}</p>
-                        <p className="text-[11px] text-slate-500">{employeeOfTheYear.departmentEn}</p>
-                        {employeeOfTheYear.achievementMetric && (
-                          <p className="text-[11px] text-emerald-700 font-semibold">{employeeOfTheYear.achievementMetric}</p>
-                        )}
-                        <p className="text-[11px] text-slate-600 italic line-clamp-2 mt-1">"{employeeOfTheYear.citationEn}"</p>
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Empty state when no awardee */}
-                  {!employeeOfTheYear && !isEotyFormOpen && (
-                    <div className="p-6 bg-slate-50 border border-dashed border-slate-300 rounded-xl text-center space-y-2">
-                      <p className="text-xs text-slate-500">No Employee of the Year is currently showcased.</p>
-                    </div>
-                  )}
-
-                  {/* Edit / Create Form */}
-                  {isEotyFormOpen && (
-                    <form
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        if (!eotyFormName.trim() || !eotyFormRoleEn.trim()) return;
-
-                        const payload: EmployeeOfTheYear = {
-                          id: employeeOfTheYear?.id || `eoty-${Date.now()}`,
-                          name: eotyFormName.trim(),
-                          roleEn: eotyFormRoleEn.trim(),
-                          roleRw: eotyFormRoleRw.trim() || eotyFormRoleEn.trim(),
-                          roleFr: eotyFormRoleFr.trim() || eotyFormRoleEn.trim(),
-                          departmentEn: eotyFormDeptEn.trim(),
-                          departmentRw: eotyFormDeptRw.trim() || eotyFormDeptEn.trim(),
-                          year: eotyFormYear.trim() || new Date().getFullYear().toString(),
-                          achievementMetric: eotyFormMetric.trim(),
-                          citationEn: eotyFormCitationEn.trim(),
-                          citationRw: eotyFormCitationRw.trim() || eotyFormCitationEn.trim(),
-                          citationFr: eotyFormCitationFr.trim() || eotyFormCitationEn.trim(),
-                          imageUrl: eotyFormImageUrl.trim() || '/src/assets/images/farmers_cooperative_1791989969904.jpg',
-                          active: eotyFormActive,
-                        };
-
-                        if (employeeOfTheYear && onUpdateEmployeeOfTheYear) {
-                          onUpdateEmployeeOfTheYear(payload);
-                        } else if (onCreateEmployeeOfTheYear) {
-                          onCreateEmployeeOfTheYear(payload);
-                        } else if (onUpdateEmployeeOfTheYear) {
-                          onUpdateEmployeeOfTheYear(payload);
-                        }
-
-                        setIsEotyFormOpen(false);
-                      }}
-                      className="p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-4"
-                    >
-                      <div className="flex items-center justify-between pb-2 border-b border-slate-200">
-                        <span className="font-bold text-slate-800 text-xs">
-                          {employeeOfTheYear ? 'Edit Best Employee of the Year' : 'Nominate New Best Employee of the Year'}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => setIsEotyFormOpen(false)}
-                          className="text-slate-400 hover:text-slate-600 text-xs font-bold cursor-pointer"
-                        >
-                          Close
-                        </button>
-                      </div>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div className="sm:col-span-2">
-                          <label className="block text-xs font-bold text-slate-700 mb-1">Employee Full Name *</label>
-                          <input
-                            type="text"
-                            required
-                            value={eotyFormName}
-                            onChange={(e) => setEotyFormName(e.target.value)}
-                            placeholder="e.g. Mukandayisenga Chantal"
-                            className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm focus:outline-none focus:border-amber-500"
-                          />
-                        </div>
-
-                        <div>
-                          <label className="block text-xs font-bold text-slate-700 mb-1">Role / Job Title (EN) *</label>
-                          <input
-                            type="text"
-                            required
-                            value={eotyFormRoleEn}
-                            onChange={(e) => setEotyFormRoleEn(e.target.value)}
-                            placeholder="e.g. Senior Credit Officer"
-                            className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm focus:outline-none focus:border-amber-500"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-xs font-bold text-slate-700 mb-1">Role / Job Title (RW)</label>
-                          <input
-                            type="text"
-                            value={eotyFormRoleRw}
-                            onChange={(e) => setEotyFormRoleRw(e.target.value)}
-                            placeholder="Umukozi Mukuru Ushinzwe..."
-                            className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm focus:outline-none focus:border-amber-500"
-                          />
-                        </div>
-
-                        <div>
-                          <label className="block text-xs font-bold text-slate-700 mb-1">Department & Branch (EN) *</label>
-                          <input
-                            type="text"
-                            required
-                            value={eotyFormDeptEn}
-                            onChange={(e) => setEotyFormDeptEn(e.target.value)}
-                            placeholder="e.g. Credit Operations — Gakenke Branch"
-                            className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm focus:outline-none focus:border-amber-500"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-xs font-bold text-slate-700 mb-1">Award Year *</label>
-                          <input
-                            type="text"
-                            required
-                            value={eotyFormYear}
-                            onChange={(e) => setEotyFormYear(e.target.value)}
-                            placeholder="e.g. 2026"
-                            className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm focus:outline-none focus:border-amber-500"
-                          />
-                        </div>
-
-                        <div className="sm:col-span-2">
-                          <label className="block text-xs font-bold text-slate-700 mb-1">Key Achievement Metric</label>
-                          <input
-                            type="text"
-                            value={eotyFormMetric}
-                            onChange={(e) => setEotyFormMetric(e.target.value)}
-                            placeholder="e.g. 99.8% Recovery · 420+ Farmers Supported"
-                            className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm focus:outline-none focus:border-amber-500"
-                          />
-                        </div>
-
-                        <div className="sm:col-span-2">
-                          <label className="block text-xs font-bold text-slate-700 mb-1">Official Award Citation (EN) *</label>
-                          <textarea
-                            rows={3}
-                            required
-                            value={eotyFormCitationEn}
-                            onChange={(e) => setEotyFormCitationEn(e.target.value)}
-                            placeholder="Awarded for extraordinary dedication to smallholder farmers..."
-                            className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm focus:outline-none focus:border-amber-500"
-                          />
-                        </div>
-
-                        <div className="sm:col-span-2">
-                          <label className="block text-xs font-bold text-slate-700 mb-1">Citation (RW)</label>
-                          <textarea
-                            rows={3}
-                            value={eotyFormCitationRw}
-                            onChange={(e) => setEotyFormCitationRw(e.target.value)}
-                            placeholder="Yahawe iki gihembo kubera ubwitange bidasanzwe..."
-                            className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm focus:outline-none focus:border-amber-500"
-                          />
-                        </div>
-
-                        <div className="sm:col-span-2">
-                          <label className="block text-xs font-bold text-slate-700 mb-1">Awardee Photo</label>
-                          <div className="flex gap-2">
-                            <input
-                              type="text"
-                              value={eotyFormImageUrl}
-                              onChange={(e) => setEotyFormImageUrl(e.target.value)}
-                              placeholder="Image URL or upload"
-                              className="flex-1 px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm focus:outline-none focus:border-amber-500"
-                            />
-                            <ImageUploader
-                              value={eotyFormImageUrl}
-                              onChange={(url: string) => setEotyFormImageUrl(url)}
-                              label="Upload Awardee Photo"
-                              aspectRatio="square"
-                            />
-                          </div>
-                        </div>
-
-                        <div className="sm:col-span-2 flex items-center gap-2 pt-1">
-                          <input
-                            type="checkbox"
-                            id="eotyActiveCheck"
-                            checked={eotyFormActive}
-                            onChange={(e) => setEotyFormActive(e.target.checked)}
-                            className="w-4 h-4 text-emerald-600 rounded border-slate-300"
-                          />
-                          <label htmlFor="eotyActiveCheck" className="text-xs text-slate-700 font-bold cursor-pointer">
-                            Active (Showcase prominently on the About Us page)
-                          </label>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-200">
-                        <button
-                          type="button"
-                          onClick={() => setIsEotyFormOpen(false)}
-                          className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl text-xs cursor-pointer"
-                        >
-                          Cancel
-                        </button>
-                        <button
-                          type="submit"
-                          className="px-5 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-black rounded-xl text-xs shadow-sm cursor-pointer flex items-center gap-1.5 transition-colors"
-                        >
-                          <Check className="w-3.5 h-3.5" />
-                          <span>{employeeOfTheYear ? 'Save Awardee Changes' : 'Create & Publish Awardee'}</span>
-                        </button>
-                      </div>
-                    </form>
-                  )}
-                </div>
+                  );
+                })()}
               </div>
             )}
 
@@ -4512,7 +4701,7 @@ export const AdminConsoleModal: React.FC<AdminConsoleModalProps> = ({
                           required
                           value={momentDate}
                           onChange={(e) => setMomentDate(e.target.value)}
-                          placeholder="October 2026"
+                          placeholder="e.g. Current Month / Year"
                           className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg font-mono-numbers"
                         />
                       </div>
@@ -5568,29 +5757,184 @@ export const AdminConsoleModal: React.FC<AdminConsoleModalProps> = ({
                         </div>
                       </div>
                       <p className="text-[11px] text-slate-500">{b.sector} | Manager: {b.managerName}</p>
-                      <div className="space-y-1">
-                        {b.subBranches && b.subBranches.map((s: any) => (
-                          <div key={s.id} className="text-[10px] bg-slate-50 p-1.5 rounded flex justify-between items-center border border-slate-100">
-                            <span>Sub: <strong>{s.name}</strong> ({s.sector || b.sector})</span>
-                            <button
-                              type="button"
-                              onClick={() => onDeleteSubBranch(b.id, s.id)}
-                              className="text-red-500 hover:text-red-700 cursor-pointer"
-                            >
-                              <Trash2 className="w-3 h-3" />
-                            </button>
+                      <div className="space-y-1.5 pt-1">
+                        <div className="flex items-center justify-between">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                            Sub-Branches ({b.subBranches?.length || 0})
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setActiveSubBranchParentId(b.id);
+                              setEditingSubBranchId(null);
+                              setSubBranchName('');
+                              setSubBranchSector(b.sector || '');
+                              setSubBranchManager(b.managerName || '');
+                              setSubBranchHeadTeller('');
+                              setSubBranchPhone(b.managerPhone || '0786422080');
+                            }}
+                            className="text-[10px] text-emerald-700 hover:text-emerald-800 font-bold cursor-pointer flex items-center gap-0.5"
+                          >
+                            <Plus className="w-3 h-3" />
+                            <span>Add Sub-branch</span>
+                          </button>
+                        </div>
+
+                        {b.subBranches && b.subBranches.map((s) => (
+                          <div key={s.id} className="text-[11px] bg-slate-50 p-2 rounded-lg flex justify-between items-start gap-2 border border-slate-200/80">
+                            <div className="min-w-0 space-y-0.5">
+                              <div className="font-bold text-slate-900 truncate">
+                                {s.name} <span className="font-normal text-slate-500">({s.sector || b.sector})</span>
+                              </div>
+                              <div className="text-[10px] text-slate-600 flex flex-wrap gap-x-2 gap-y-0.5">
+                                {s.headTellerName && (
+                                  <span className="text-emerald-800 font-semibold">
+                                    Head Teller: {s.headTellerName}
+                                  </span>
+                                )}
+                                {s.managerName && <span>Mgr: {s.managerName}</span>}
+                                {s.phone && <span className="font-mono">{s.phone}</span>}
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-1 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setActiveSubBranchParentId(b.id);
+                                  setEditingSubBranchId(s.id);
+                                  setSubBranchName(s.name || '');
+                                  setSubBranchSector(s.sector || b.sector || '');
+                                  setSubBranchManager(s.managerName || '');
+                                  setSubBranchHeadTeller(s.headTellerName || '');
+                                  setSubBranchPhone(s.phone || '');
+                                }}
+                                className="p-1 text-slate-500 hover:text-emerald-700 rounded cursor-pointer"
+                                title="Edit sub-branch"
+                              >
+                                <Edit2 className="w-3 h-3" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (editingSubBranchId === s.id) {
+                                    resetSubBranchForm();
+                                  }
+                                  onDeleteSubBranch(b.id, s.id);
+                                }}
+                                className="p-1 text-red-500 hover:text-red-700 rounded cursor-pointer"
+                                title="Delete sub-branch"
+                              >
+                                <Trash2 className="w-3 h-3" />
+                              </button>
+                            </div>
                           </div>
                         ))}
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const subName = prompt('Sub-branch name:');
-                            if (subName) onAddSubBranch(b.id, { name: subName, sector: b.sector, managerName: b.managerName, phone: b.managerPhone || '' });
-                          }}
-                          className="text-[10px] text-emerald-700 hover:text-emerald-800 font-bold cursor-pointer"
-                        >
-                          + Add Sub-branch
-                        </button>
+
+                        {/* Inline Add / Edit Sub-Branch Form */}
+                        {activeSubBranchParentId === b.id && (
+                          <form
+                            onSubmit={(e) => {
+                              e.preventDefault();
+                              if (!subBranchName.trim()) return;
+                              const payload = {
+                                name: subBranchName.trim(),
+                                sector: subBranchSector.trim() || b.sector,
+                                managerName: subBranchManager.trim() || b.managerName,
+                                headTellerName: subBranchHeadTeller.trim(),
+                                phone: subBranchPhone.trim() || b.managerPhone || '',
+                              };
+                              if (editingSubBranchId && onUpdateSubBranch) {
+                                onUpdateSubBranch(b.id, editingSubBranchId, payload);
+                              } else {
+                                onAddSubBranch(b.id, payload);
+                              }
+                              resetSubBranchForm();
+                            }}
+                            className="p-2.5 bg-emerald-50/70 border border-emerald-200 rounded-xl space-y-2 mt-1.5"
+                          >
+                            <div className="text-[11px] font-extrabold text-emerald-900 flex items-center justify-between">
+                              <span>{editingSubBranchId ? 'Edit Sub-Branch & Head Teller' : 'Add Sub-Branch'}</span>
+                              <button
+                                type="button"
+                                onClick={resetSubBranchForm}
+                                className="text-slate-500 hover:text-slate-800 cursor-pointer"
+                                title="Close"
+                              >
+                                <X className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                              <div>
+                                <label className="block text-[10px] font-bold text-slate-600 mb-0.5">Sub-Branch Name *</label>
+                                <input
+                                  type="text"
+                                  required
+                                  placeholder="e.g. Gakenke Market Sub-Branch"
+                                  value={subBranchName}
+                                  onChange={(e) => setSubBranchName(e.target.value)}
+                                  className="w-full px-2 py-1 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-emerald-600"
+                                />
+                              </div>
+                              <div>
+                                <label className="block text-[10px] font-bold text-slate-600 mb-0.5">Head Teller Name *</label>
+                                <input
+                                  type="text"
+                                  required
+                                  placeholder="e.g. Jean Bosco Ndayisenga"
+                                  value={subBranchHeadTeller}
+                                  onChange={(e) => setSubBranchHeadTeller(e.target.value)}
+                                  className="w-full px-2 py-1 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-emerald-600"
+                                />
+                              </div>
+                              <div>
+                                <label className="block text-[10px] font-bold text-slate-600 mb-0.5">Sector *</label>
+                                <input
+                                  type="text"
+                                  required
+                                  placeholder="e.g. Gakenke"
+                                  value={subBranchSector}
+                                  onChange={(e) => setSubBranchSector(e.target.value)}
+                                  className="w-full px-2 py-1 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-emerald-600"
+                                />
+                              </div>
+                              <div>
+                                <label className="block text-[10px] font-bold text-slate-600 mb-0.5">Supervisor / Manager</label>
+                                <input
+                                  type="text"
+                                  placeholder="e.g. Diane Umutoni"
+                                  value={subBranchManager}
+                                  onChange={(e) => setSubBranchManager(e.target.value)}
+                                  className="w-full px-2 py-1 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-emerald-600"
+                                />
+                              </div>
+                              <div className="sm:col-span-2">
+                                <label className="block text-[10px] font-bold text-slate-600 mb-0.5">Phone Number</label>
+                                <input
+                                  type="text"
+                                  placeholder="e.g. 0786422080"
+                                  value={subBranchPhone}
+                                  onChange={(e) => setSubBranchPhone(e.target.value)}
+                                  className="w-full px-2 py-1 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-emerald-600"
+                                />
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-2 pt-0.5">
+                              <button
+                                type="submit"
+                                className="px-3 py-1 bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-bold rounded-lg cursor-pointer"
+                              >
+                                {editingSubBranchId ? 'Update Sub-Branch' : 'Save Sub-Branch'}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={resetSubBranchForm}
+                                className="px-2.5 py-1 bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 text-[11px] font-bold rounded-lg cursor-pointer"
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          </form>
+                        )}
                       </div>
                     </div>
                   ))}
@@ -7011,7 +7355,7 @@ export const AdminConsoleModal: React.FC<AdminConsoleModalProps> = ({
                           type="text"
                           value={msgDate}
                           onChange={(e) => setMsgDate(e.target.value)}
-                          placeholder="e.g. October 2026"
+                          placeholder="e.g. Current Month / Year"
                           className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:outline-none"
                         />
                       </div>
@@ -7131,7 +7475,9 @@ export const AdminConsoleModal: React.FC<AdminConsoleModalProps> = ({
                           <div>
                             <div className="flex items-center gap-2">
                               <h4 className="font-bold text-sm text-slate-900">{msg.titleEn}</h4>
-                              <span className="text-[10px] text-slate-400 font-mono-numbers">({msg.date})</span>
+                              {msg.date && (
+                                <span className="text-[10px] text-slate-400 font-mono-numbers">({msg.date})</span>
+                              )}
                             </div>
                             <p className="text-xs text-emerald-800 font-semibold">{msg.authorName} · {msg.authorRole}</p>
                           </div>

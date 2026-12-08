@@ -1,6 +1,6 @@
 import React, { useRef, useState, useMemo, useEffect } from 'react';
 import { ManagerMessage, Language } from '../types';
-import { Quote, ShieldCheck, Edit2, User, Calendar, Camera, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Quote, ShieldCheck, Edit2, User, Camera, ChevronLeft, ChevronRight } from 'lucide-react';
 
 interface ManagerMessageCardProps {
   message?: ManagerMessage;
@@ -130,10 +130,6 @@ export const ManagerMessageCard: React.FC<ManagerMessageCardProps> = ({
             <div className="mt-4 space-y-1">
               <h4 className="text-lg font-bold text-white">{msg.authorName}</h4>
               <p className="text-xs font-semibold text-emerald-400">{msg.authorRole}</p>
-              <p className="text-[11px] text-slate-400 flex items-center gap-1 justify-center sm:justify-start">
-                <Calendar className="w-3 h-3 text-slate-400" />
-                <span>{msg.date}</span>
-              </p>
             </div>
             {isAdmin && (
               <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -280,10 +276,6 @@ export const ManagerMessageCard: React.FC<ManagerMessageCardProps> = ({
                 <div className="mt-2 text-sm font-bold text-emerald-400">{msg.authorRole}</div>
                 <h4 className="text-base font-bold text-white truncate">{msg.authorName}</h4>
                 <p className="text-xs text-slate-300 font-medium line-clamp-1">{msg.authorRole}</p>
-                <p className="flex items-center gap-1 text-xs text-slate-400 mt-0.5">
-                  <Calendar className="w-3 h-3" />
-                  <span>{msg.date}</span>
-                </p>
                 {isAdmin && onEdit && (
                   <button
                     type="button"

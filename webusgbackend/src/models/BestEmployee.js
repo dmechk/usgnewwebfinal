@@ -16,8 +16,8 @@ const bestEmployeeSchema = new mongoose.Schema(
     },
     roleRw: {
       type: String,
-      required: true,
       trim: true,
+      default: '',
     },
     roleFr: {
       type: String,
@@ -31,8 +31,8 @@ const bestEmployeeSchema = new mongoose.Schema(
     },
     departmentRw: {
       type: String,
-      required: true,
       trim: true,
+      default: '',
     },
     departmentFr: {
       type: String,

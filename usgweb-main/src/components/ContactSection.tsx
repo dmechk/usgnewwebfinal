@@ -55,32 +55,32 @@ export const ContactSection: React.FC<ContactSectionProps> = ({
         return currentLang === 'fr'
           ? 'Demande de Prêt & Conditions'
           : currentLang === 'rw'
-          ? 'Gusaba Inguzanyo & Amabwiriza'
-          : 'Loan Application & Terms';
+            ? 'Gusaba Inguzanyo & Amabwiriza'
+            : 'Loan Application & Terms';
       case 'savings':
         return currentLang === 'fr'
           ? 'Épargne & Dépôt à Terme'
           : currentLang === 'rw'
-          ? "Kuzigama & Konti y'Igihe Kirekire"
-          : 'Fixed Term Deposit & Savings';
+            ? "Kuzigama & Konti y'Igihe Kirekire"
+            : 'Fixed Term Deposit & Savings';
       case 'ussd':
         return currentLang === 'fr'
           ? `Support USSD ${saccoInfo.ussdCode} & Banque Mobile`
           : currentLang === 'rw'
-          ? `Ubufasha bwa USSD ${saccoInfo.ussdCode}`
-          : `USSD ${saccoInfo.ussdCode} & Mobile Banking Support`;
+            ? `Ubufasha bwa USSD ${saccoInfo.ussdCode}`
+            : `USSD ${saccoInfo.ussdCode} & Mobile Banking Support`;
       case 'leadership':
         return currentLang === 'fr'
           ? 'Direction Exécutive (Gérant / Conseil)'
           : currentLang === 'rw'
-          ? "Kuvugana n'Ubuyobozi Bukuru"
-          : 'Executive Desk (Manager / Board)';
+            ? "Kuvugana n'Ubuyobozi Bukuru"
+            : 'Executive Desk (Manager / Board)';
       default:
         return currentLang === 'fr'
           ? 'Demande Générale'
           : currentLang === 'rw'
-          ? 'Kubaza Amakuru Rusange'
-          : 'General Cooperative Inquiry';
+            ? 'Kubaza Amakuru Rusange'
+            : 'General Cooperative Inquiry';
     }
   };
 
@@ -183,7 +183,7 @@ export const ContactSection: React.FC<ContactSectionProps> = ({
     if (onNewInquiry) {
       try {
         onNewInquiry(persistedInquiry);
-      } catch {}
+      } catch { }
     }
 
     // 2. Dispatch to FormSubmit endpoint directly to TARGET_INQUIRY_EMAIL (ubumwesaccogakenke@gmail.com)
@@ -215,9 +215,9 @@ export const ContactSection: React.FC<ContactSectionProps> = ({
           '7_Reply_Instructions': `Hit "Reply" to respond directly to ${newInquiry.name} at ${newInquiry.email}`,
         }),
         signal: controller.signal,
-      }).catch(() => {});
+      }).catch(() => { });
       clearTimeout(timeoutId);
-    } catch {}
+    } catch { }
 
     setSubmittedInquiry(newInquiry);
     setIsSubmitting(false);
@@ -236,9 +236,9 @@ export const ContactSection: React.FC<ContactSectionProps> = ({
   const cleanWhatsapp = saccoInfo.whatsapp.replace(/[^0-9]/g, '') || '250786422080';
   const whatsappUrl = `https://wa.me/${cleanWhatsapp}?text=${encodeURIComponent(
     saccoInfo.whatsappMessage ||
-      (currentLang === 'fr'
-        ? 'Bonjour UBUMWE SACCO GAKENKE, je souhaite me renseigner sur vos services coopératifs.'
-        : currentLang === 'rw'
+    (currentLang === 'fr'
+      ? 'Bonjour UBUMWE SACCO GAKENKE, je souhaite me renseigner sur vos services coopératifs.'
+      : currentLang === 'rw'
         ? 'Muraho UBUMWE SACCO GAKENKE, nifuzaga kubaza amakuru kuri serivisi zanyu.'
         : 'Hello UBUMWE SACCO GAKENKE, I would like to inquire about cooperative services.')
   )}`;
@@ -255,23 +255,23 @@ export const ContactSection: React.FC<ContactSectionProps> = ({
                 {currentLang === 'fr'
                   ? 'Bureau de Communication Directe'
                   : currentLang === 'rw'
-                  ? "Ibiro by'Itumanaho n'Ubufasha"
-                  : 'Direct Communication Desk'}
+                    ? "Ibiro by'Itumanaho n'Ubufasha"
+                    : 'Direct Communication Desk'}
               </span>
             </div>
             <h2 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-slate-900 tracking-tight" style={{ textWrap: 'balance' }}>
               {currentLang === 'fr'
                 ? 'Contactez-nous · UBUMWE SACCO GAKENKE'
                 : currentLang === 'rw'
-                ? 'Twandikire · UBUMWE SACCO GAKENKE'
-                : 'Contact Us · UBUMWE SACCO GAKENKE'}
+                  ? 'Twandikire · UBUMWE SACCO GAKENKE'
+                  : 'Contact Us · UBUMWE SACCO GAKENKE'}
             </h2>
             <p className="text-slate-600 mt-2 text-sm sm:text-base max-w-3xl">
               {currentLang === 'fr'
                 ? "Contactez notre service d'assistance client, les membres du conseil ou la direction via WhatsApp, téléphone, e-mail ou demande directe."
                 : currentLang === 'rw'
-                ? "Vugana n'abayobozi bacu cyangwa itsinda ryita ku banyamuryango ukoresheje WhatsApp, telefone, imeri cyangwa ubutumwa bwihuse."
-                : 'Reach our customer desk, Board Directors, or Executive Management via WhatsApp, telephone, email, or direct inquiry.'}
+                  ? "Vugana n'abayobozi bacu cyangwa itsinda ryita ku banyamuryango ukoresheje WhatsApp, telefone, imeri cyangwa ubutumwa bwihuse."
+                  : 'Reach our customer desk, Board Directors, or Executive Management via WhatsApp, telephone, email, or direct inquiry.'}
             </p>
           </div>
 
@@ -286,8 +286,8 @@ export const ContactSection: React.FC<ContactSectionProps> = ({
                 {currentLang === 'fr'
                   ? 'Modifier Coordonnées (CRUD)'
                   : currentLang === 'rw'
-                  ? 'Guhindura Imyirondoro (CRUD)'
-                  : 'Edit Phone, Email & WhatsApp'}
+                    ? 'Guhindura Imyirondoro (CRUD)'
+                    : 'Edit Phone, Email & WhatsApp'}
               </span>
             </button>
           )}
@@ -313,15 +313,15 @@ export const ContactSection: React.FC<ContactSectionProps> = ({
                   {currentLang === 'fr'
                     ? 'Chat Direct WhatsApp'
                     : currentLang === 'rw'
-                    ? 'Twandikire kuri WhatsApp'
-                    : 'WhatsApp Direct Chat'}
+                      ? 'Twandikire kuri WhatsApp'
+                      : 'WhatsApp Direct Chat'}
                 </h3>
                 <p className="text-xs text-slate-500 mt-1">
                   {currentLang === 'fr'
                     ? 'Discussion instantanée, conseils sur les prêts, support USSD et questions relatives aux comptes.'
                     : currentLang === 'rw'
-                    ? 'Kwandikirana ako kanya, kubaza ku nguzanyo no gufashwa gukoresha *541#.'
-                    : 'Instant text chat, loan guidance, USSD assistance, and account questions.'}
+                      ? 'Kwandikirana ako kanya, kubaza ku nguzanyo no gufashwa gukoresha *541#.'
+                      : 'Instant text chat, loan guidance, USSD assistance, and account questions.'}
                 </p>
               </div>
 
@@ -343,8 +343,8 @@ export const ContactSection: React.FC<ContactSectionProps> = ({
                   {currentLang === 'fr'
                     ? 'Ouvrir WhatsApp Chat'
                     : currentLang === 'rw'
-                    ? 'Fungura WhatsApp'
-                    : 'Open WhatsApp Chat'}
+                      ? 'Fungura WhatsApp'
+                      : 'Open WhatsApp Chat'}
                 </span>
                 <ExternalLink className="w-3.5 h-3.5 opacity-80" />
               </a>
@@ -369,15 +369,15 @@ export const ContactSection: React.FC<ContactSectionProps> = ({
                   {currentLang === 'fr'
                     ? 'Assistance Téléphonique'
                     : currentLang === 'rw'
-                    ? 'Guhamagara kuri Telefone'
-                    : 'Telephone Helpline'}
+                      ? 'Guhamagara kuri Telefone'
+                      : 'Telephone Helpline'}
                 </h3>
                 <p className="text-xs text-slate-500 mt-1">
                   {currentLang === 'fr'
                     ? 'Parlez directement avec nos conseillers client et experts en crédit.'
                     : currentLang === 'rw'
-                    ? "Vugana n'abakozi bacu mu biro bikuru bya Ubumwe SACCO Gakenke."
-                    : 'Speak directly with our central customer desk and loan advisors.'}
+                      ? "Vugana n'abakozi bacu mu biro bikuru bya Ubumwe SACCO Gakenke."
+                      : 'Speak directly with our central customer desk and loan advisors.'}
                 </p>
               </div>
 
@@ -404,8 +404,8 @@ export const ContactSection: React.FC<ContactSectionProps> = ({
                   {currentLang === 'fr'
                     ? 'Appeler Maintenant'
                     : currentLang === 'rw'
-                    ? 'Hamagara Ako Kanya'
-                    : 'Call Now'}
+                      ? 'Hamagara Ako Kanya'
+                      : 'Call Now'}
                 </span>
               </a>
             </div>
@@ -423,8 +423,8 @@ export const ContactSection: React.FC<ContactSectionProps> = ({
                   {currentLang === 'fr'
                     ? 'Demandes Officielles'
                     : currentLang === 'rw'
-                    ? 'Imeri ya Koperative'
-                    : 'Official Inquiries'}
+                      ? 'Imeri ya Koperative'
+                      : 'Official Inquiries'}
                 </span>
               </div>
 
@@ -433,15 +433,15 @@ export const ContactSection: React.FC<ContactSectionProps> = ({
                   {currentLang === 'fr'
                     ? 'Correspondance par E-mail'
                     : currentLang === 'rw'
-                    ? 'Kwandikira Imeri'
-                    : 'Email Correspondence'}
+                      ? 'Kwandikira Imeri'
+                      : 'Email Correspondence'}
                 </h3>
                 <p className="text-xs text-slate-500 mt-1">
                   {currentLang === 'fr'
                     ? 'Demandes institutionnelles, partenariats, audits et notifications de gestion.'
                     : currentLang === 'rw'
-                    ? "Ubusabe bwa dosiye, amabaruwa yemewe n'itumanaho ry'ubuyobozi."
-                    : 'Formal cooperative inquiries, partnerships, audit requests, and management notices.'}
+                      ? "Ubusabe bwa dosiye, amabaruwa yemewe n'itumanaho ry'ubuyobozi."
+                      : 'Formal cooperative inquiries, partnerships, audit requests, and management notices.'}
                 </p>
               </div>
 
@@ -468,8 +468,8 @@ export const ContactSection: React.FC<ContactSectionProps> = ({
                   {currentLang === 'fr'
                     ? 'Envoyer un E-mail Officiel'
                     : currentLang === 'rw'
-                    ? 'Ohereza Imeri'
-                    : 'Send Official Email'}
+                      ? 'Ohereza Imeri'
+                      : 'Send Official Email'}
                 </span>
               </a>
             </div>
@@ -486,8 +486,8 @@ export const ContactSection: React.FC<ContactSectionProps> = ({
                 {currentLang === 'fr'
                   ? 'Siège Social & Horaires de Travail'
                   : currentLang === 'rw'
-                  ? "Ibiro Bikuru n'Amasaha"
-                  : 'Headquarters & Working Hours'}
+                    ? "Ibiro Bikuru n'Amasaha"
+                    : 'Headquarters & Working Hours'}
               </span>
 
               <h3 className="text-2xl font-extrabold text-white">
@@ -506,8 +506,8 @@ export const ContactSection: React.FC<ContactSectionProps> = ({
                     {currentLang === 'fr'
                       ? 'Lundi – Vendredi : 8h00 – 17h00 | Samedi : 8h00 – 13h00'
                       : currentLang === 'rw'
-                      ? (saccoInfo.operatingHoursRw || 'Kuwa Mbere – Kuwa Gatanu: 8:00 – 17:00 | Kuwa Gatandatu: 8:00 – 13:00')
-                      : (saccoInfo.operatingHoursEn || 'Monday – Friday: 8:00 AM – 5:00 PM | Saturday: 8:00 AM – 1:00 PM')}
+                        ? (saccoInfo.operatingHoursRw || 'Kuwa Mbere – Kuwa Gatanu: 8:00 – 17:00 | Kuwa Gatandatu: 8:00 – 13:00')
+                        : (saccoInfo.operatingHoursEn || 'Monday – Friday: 8:00 AM – 5:00 PM | Saturday: 8:00 AM – 1:00 PM')}
                   </span>
                 </div>
 
@@ -517,8 +517,8 @@ export const ContactSection: React.FC<ContactSectionProps> = ({
                     {currentLang === 'fr'
                       ? `Services Mobiles USSD : Composez ${saccoInfo.ussdCode} (Actif 24h/24 et 7j/7)`
                       : currentLang === 'rw'
-                      ? `Koresha USSD: Kanda ${saccoInfo.ussdCode} (Amasaha 24/7 Ku Munsi)`
-                      : `USSD Mobile Banking: Dial ${saccoInfo.ussdCode} (Active 24 Hours / 7 Days a Week)`}
+                        ? `Koresha USSD: Kanda ${saccoInfo.ussdCode} (Amasaha 24/7 Ku Munsi)`
+                        : `USSD Mobile Banking: Dial ${saccoInfo.ussdCode} (Active 24 Hours / 7 Days a Week)`}
                   </span>
                 </div>
               </div>
@@ -535,8 +535,8 @@ export const ContactSection: React.FC<ContactSectionProps> = ({
                     {currentLang === 'fr'
                       ? 'Ouvrir dans Google Maps (Itinéraire)'
                       : currentLang === 'rw'
-                      ? 'Reba Aho Duherereye kuri Google Maps'
-                      : 'Open in Google Maps (Directions)'}
+                        ? 'Reba Aho Duherereye kuri Google Maps'
+                        : 'Open in Google Maps (Directions)'}
                   </span>
                   <ExternalLink className="w-3.5 h-3.5 ml-0.5" />
                 </a>
@@ -555,15 +555,15 @@ export const ContactSection: React.FC<ContactSectionProps> = ({
                       {currentLang === 'fr'
                         ? 'Message Envoyé Directement !'
                         : currentLang === 'rw'
-                        ? `Ubutumwa Bwoherejwe kuri ${TARGET_INQUIRY_EMAIL}!`
-                        : `Inquiry Sent Directly to ${TARGET_INQUIRY_EMAIL}!`}
+                          ? `Ubutumwa Bwoherejwe kuri ${TARGET_INQUIRY_EMAIL}!`
+                          : `Inquiry Sent Directly to ${TARGET_INQUIRY_EMAIL}!`}
                     </h4>
                     <p className="text-xs text-slate-500 max-w-md mx-auto mt-1">
                       {currentLang === 'fr'
                         ? `Merci ${submittedInquiry?.name || fullName}. Votre demande a été transmise directement à ${TARGET_INQUIRY_EMAIL}.`
                         : currentLang === 'rw'
-                        ? `Murakoze ${submittedInquiry?.name || fullName}. Ubutumwa bwawe bwoherejwe ako kanya kuri ${TARGET_INQUIRY_EMAIL} no mu buyobozi bwa koperative.`
-                        : `Thank you ${submittedInquiry?.name || fullName}. Your inquiry has been forwarded directly to ${TARGET_INQUIRY_EMAIL} and recorded in our member registry.`}
+                          ? `Murakoze ${submittedInquiry?.name || fullName}. Ubutumwa bwawe bwoherejwe ako kanya kuri ${TARGET_INQUIRY_EMAIL} no mu buyobozi bwa koperative.`
+                          : `Thank you ${submittedInquiry?.name || fullName}. Your inquiry has been forwarded directly to ${TARGET_INQUIRY_EMAIL} and recorded in our member registry.`}
                     </p>
                   </div>
 
@@ -641,8 +641,8 @@ export const ContactSection: React.FC<ContactSectionProps> = ({
                       {currentLang === 'fr'
                         ? '← Envoyer une autre demande'
                         : currentLang === 'rw'
-                        ? '← Ohereza Ubundi Butumwa'
-                        : '← Send Another Inquiry'}
+                          ? '← Ohereza Ubundi Butumwa'
+                          : '← Send Another Inquiry'}
                     </button>
                   </div>
                 </div>
@@ -654,8 +654,8 @@ export const ContactSection: React.FC<ContactSectionProps> = ({
                         {currentLang === 'fr'
                           ? 'Bureau de Demande Directe'
                           : currentLang === 'rw'
-                          ? 'Twandikire Ubutumwa Bwihuse'
-                          : 'Direct Member Inquiry Desk'}
+                            ? 'Twandikire Ubutumwa Bwihuse'
+                            : 'Direct Member Inquiry Desk'}
                       </span>
                       <span className="text-[11px] text-slate-400">Response within 2h</span>
                     </div>
@@ -750,8 +750,8 @@ export const ContactSection: React.FC<ContactSectionProps> = ({
                         currentLang === 'fr'
                           ? 'Expliquez comment nous pouvons vous aider ou posez votre question...'
                           : currentLang === 'rw'
-                          ? 'Sobanura uko twagufasha cyangwa ubaze ikibazo cyawe...'
-                          : 'Explain how we can help you or ask your question...'
+                            ? 'Sobanura uko twagufasha cyangwa ubaze ikibazo cyawe...'
+                            : 'Explain how we can help you or ask your question...'
                       }
                       className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:outline-none"
                     />
@@ -765,8 +765,8 @@ export const ContactSection: React.FC<ContactSectionProps> = ({
                         {currentLang === 'fr'
                           ? 'Destination de livraison directe :'
                           : currentLang === 'rw'
-                          ? 'Ubutumwa bwoherezwa kuri:'
-                          : 'Direct delivery destination:'}
+                            ? 'Ubutumwa bwoherezwa kuri:'
+                            : 'Direct delivery destination:'}
                       </span>
                     </span>
                     <span className="font-mono font-bold text-emerald-800">{TARGET_INQUIRY_EMAIL}</span>
@@ -784,8 +784,8 @@ export const ContactSection: React.FC<ContactSectionProps> = ({
                           {currentLang === 'fr'
                             ? `Envoi directement à ${TARGET_INQUIRY_EMAIL}...`
                             : currentLang === 'rw'
-                            ? `Kohereza kuri ${TARGET_INQUIRY_EMAIL}...`
-                            : `Sending directly to ${TARGET_INQUIRY_EMAIL}...`}
+                              ? `Kohereza kuri ${TARGET_INQUIRY_EMAIL}...`
+                              : `Sending directly to ${TARGET_INQUIRY_EMAIL}...`}
                         </span>
                       </>
                     ) : (
@@ -795,8 +795,8 @@ export const ContactSection: React.FC<ContactSectionProps> = ({
                           {currentLang === 'fr'
                             ? `Envoyer directement à ${TARGET_INQUIRY_EMAIL}`
                             : currentLang === 'rw'
-                            ? `Ohereza kuri ${TARGET_INQUIRY_EMAIL}`
-                            : `Submit Inquiry Directly to ${TARGET_INQUIRY_EMAIL}`}
+                              ? `Ohereza kuri ${TARGET_INQUIRY_EMAIL}`
+                              : `Submit Inquiry Directly to ${TARGET_INQUIRY_EMAIL}`}
                         </span>
                       </>
                     )}

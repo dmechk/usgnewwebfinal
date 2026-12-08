@@ -178,6 +178,19 @@ export const ManagerLoginModal: React.FC<ManagerLoginModalProps> = ({
       });
       onClose();
     } else if (
+      (cleanEmail === 'loans@ubumwesacco.rw' || cleanEmail === 'dushimemechack1@gmail.com') &&
+      (cleanPassword === 'Password123!' || cleanPassword === 'Kigali@123')
+    ) {
+      onLoginSuccess({
+        name:
+          cleanEmail === 'loans@ubumwesacco.rw'
+            ? 'Chantal Mukandayisenga (Senior Loan Officer)'
+            : 'mechack Dushime (Loan Officer)',
+        email: cleanEmail,
+        role: 'LOAN_OFFICER',
+      });
+      onClose();
+    } else if (
       (cleanEmail === 'md@ubumwesacco.rw' ||
         cleanEmail === 'wellarse@ubumwesacco.rw' ||
         cleanEmail === 'bartazal@ubumwesacco.rw') &&

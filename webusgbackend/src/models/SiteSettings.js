@@ -123,6 +123,12 @@ const siteSettingsSchema = new mongoose.Schema(
       default: 'black',
     },
 
+    // Tracks whether initial Best Employee sample has been seeded
+    bestEmployeeInitialized: {
+      type: Boolean,
+      default: false,
+    },
+
     // Last updated by (user id)
     updatedBy: {
       type: mongoose.Schema.Types.ObjectId,

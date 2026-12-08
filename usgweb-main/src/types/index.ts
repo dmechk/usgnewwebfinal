@@ -37,6 +37,15 @@ export interface SaccoProduct {
   popular?: boolean;
 }
 
+export interface SubBranch {
+  id: string;
+  name: string;
+  sector: string;
+  managerName: string;
+  headTellerName?: string;
+  phone: string;
+}
+
 export interface BranchOutpost {
   id: string;
   name: string;
@@ -49,7 +58,7 @@ export interface BranchOutpost {
   operatingHours: string;
   cashService?: boolean;
   momoAgent?: boolean;
-  subBranches?: { id: string; name: string; sector: string; managerName: string; phone: string }[];
+  subBranches?: SubBranch[];
   coordinates?: {
     lat: number;
     lng: number;

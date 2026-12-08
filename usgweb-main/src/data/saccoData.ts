@@ -378,6 +378,7 @@ export const BRANCHES_DATA: BranchOutpost[] = [
         name: "Gakenke Market Sub-Branch",
         sector: "Gakenke",
         managerName: "Diane Umutoni",
+        headTellerName: "Jean Bosco Ndayisenga",
         phone: "0786422080"
       }
     ],
@@ -400,6 +401,7 @@ export const BRANCHES_DATA: BranchOutpost[] = [
         name: "Nemba Hospital Service Sub-Branch",
         sector: "Nemba",
         managerName: "Eric Ndahiro",
+        headTellerName: "Vestine Nyirahabimana",
         phone: "0786422080"
       }
     ],
@@ -422,6 +424,7 @@ export const BRANCHES_DATA: BranchOutpost[] = [
         name: "Rushashi Tea & Coffee Zone Sub-Branch",
         sector: "Rushashi",
         managerName: "Aline Mukamana",
+        headTellerName: "Emmanuel Habiyaremye",
         phone: "0786422080"
       }
     ],
@@ -1072,7 +1075,7 @@ export const INITIAL_MANAGER_MESSAGES: ManagerMessage[] = [
     bodyRw: "Mugihe nihagarariye UBUMWE SACCO GAKENKE, nkurikiranyije abacu n'inshuti zacu zose beza. Kuva dushyinzwe mu 2011, twiyemeje gutera inkunga abaturage b'Akarere ka Gakenke binyuze ku bwizigame bworoshye, inguzanyo zinyuranye, no gucunga koperative mu buryo bw'uburangiranwa. Abanyamuryango bacu 18,640 ni umutima w'iyi koperative. Hamwe — Ubumwe — tukomeza kubaka umuryango w'imari w'ingufu mu mirenge 19 ya Gakenke.",
     authorName: "Mbitsemunda Phocas",
     authorRole: "General Manager, UBUMWE SACCO GAKENKE",
-    date: "October 2026",
+    date: "",
     showOnHome: true,
     showOnAbout: false,
     active: true,
@@ -1086,7 +1089,7 @@ export const INITIAL_MANAGER_MESSAGES: ManagerMessage[] = [
     bodyRw: "UBUMWE SACCO GAKENKE yashyizweho ku ngingo z'ubutabera rusange n'icyizere cy'abaturage. Nk'Umuyobozi w'Inama y'Ubuyobozi, nishimira kuvuga ko koperative yacu yateye imbere buhoro buhoro — kuva ku ba munyamuryango bake bo mu Murenge wa Gakenke kugeza ku rwego rw'akarere rw'umuryango w'imari ukorera mu mirenge 19 yose. Tukomeza kugenzurwa na RCA kandi twiyemeje gutanga serivisi z'imipaka yo hejuru, uburangiranwa, n'ingaruka nziza ku mujyi.",
     authorName: "Wellarse (Board Chair)",
     authorRole: "Chairperson, Board of Directors — UBUMWE SACCO GAKENKE",
-    date: "October 2026",
+    date: "",
     showOnHome: true,
     showOnAbout: false,
     active: true,

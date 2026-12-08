@@ -4,6 +4,7 @@ const Gallery = require('../models/Gallery');
 const News = require('../models/News');
 const Career = require('../models/Career');
 const BestEmployee = require('../models/BestEmployee');
+const SiteSettings = require('../models/SiteSettings');
 const { INITIAL_EMPLOYEE } = require('../controllers/bestEmployee.controller');
 
 const INITIAL_MOMENTS = [
@@ -167,10 +168,22 @@ async function ensureInitialContent() {
       console.log(`[SeedContent] Seeded ${INITIAL_CAREERS.length} initial Career postings.`);
     }
 
+    const settingsDoc = await SiteSettings.findOne({ key: 'global' }).lean();
     const bestEmployeeCount = await BestEmployee.countDocuments();
-    if (bestEmployeeCount === 0) {
+    if (bestEmployeeCount === 0 && !settingsDoc?.bestEmployeeInitialized) {
       await BestEmployee.create(INITIAL_EMPLOYEE);
+      await SiteSettings.updateOne(
+        { key: 'global' },
+        { $set: { bestEmployeeInitialized: true } },
+        { upsert: true }
+      );
       console.log('[SeedContent] Seeded initial Best Employee of the Year.');
+    } else if (bestEmployeeCount > 0 && !settingsDoc?.bestEmployeeInitialized) {
+      await SiteSettings.updateOne(
+        { key: 'global' },
+        { $set: { bestEmployeeInitialized: true } },
+        { upsert: true }
+      );
     }
   } catch (err) {
     console.warn('[SeedContent] Content seeding error:', err.message);

@@ -29,7 +29,12 @@ export const BranchLocator: React.FC<BranchLocatorProps> = ({
 
   useEffect(() => {
     if (activeBranches.length > 0) {
-      if (!selectedBranch || !activeBranches.some((b) => b.id === selectedBranch.id)) {
+      const updatedSelected = selectedBranch
+        ? activeBranches.find((b) => b.id === selectedBranch.id)
+        : undefined;
+      if (updatedSelected) {
+        setSelectedBranch(updatedSelected);
+      } else {
         setSelectedBranch(activeBranches[0]);
       }
     }
@@ -40,7 +45,14 @@ export const BranchLocator: React.FC<BranchLocatorProps> = ({
     const name = (branch.name || '').toLowerCase();
     const sector = (branch.sector || '').toLowerCase();
     const manager = (branch.managerName || '').toLowerCase();
-    return name.includes(q) || sector.includes(q) || manager.includes(q);
+    const subMatch = (branch.subBranches || []).some(
+      (sub) =>
+        (sub.name || '').toLowerCase().includes(q) ||
+        (sub.sector || '').toLowerCase().includes(q) ||
+        (sub.managerName || '').toLowerCase().includes(q) ||
+        (sub.headTellerName || '').toLowerCase().includes(q)
+    );
+    return name.includes(q) || sector.includes(q) || manager.includes(q) || subMatch;
   });
 
   return (
@@ -360,22 +372,49 @@ export const BranchLocator: React.FC<BranchLocatorProps> = ({
                 </div>
 
                 {/* Sub-branches list */}
-                {selectedBranch.subBranches && selectedBranch.subBranches.length > 0 && (
-                  <div className="p-4 bg-white rounded-2xl border border-emerald-200 space-y-2">
-                    <div className="text-xs font-extrabold text-emerald-900 uppercase tracking-wider flex items-center justify-between">
+                {((selectedBranch.subBranches && selectedBranch.subBranches.length > 0) || isAdmin) && (
+                  <div className="p-4 bg-white rounded-2xl border border-emerald-200 space-y-2.5">
+                    <div className="text-xs font-extrabold text-emerald-900 uppercase tracking-wider flex flex-wrap items-center justify-between gap-2">
                       <span>Registered Sub-branches &amp; Registration Points</span>
-                      <span className="px-2 py-0.5 bg-emerald-100 text-emerald-800 rounded-full text-[10px]">
-                        {selectedBranch.subBranches.length} Outposts
-                      </span>
+                      <div className="flex items-center gap-2">
+                        <span className="px-2 py-0.5 bg-emerald-100 text-emerald-800 rounded-full text-[10px]">
+                          {selectedBranch.subBranches?.length || 0} Outposts
+                        </span>
+                        {isAdmin && onOpenAdminConsole && (
+                          <button
+                            type="button"
+                            onClick={() => onOpenAdminConsole('branches')}
+                            className="px-2 py-0.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-full text-[10px] font-bold cursor-pointer transition-colors"
+                          >
+                            + Manage Sub-branches
+                          </button>
+                        )}
+                      </div>
                     </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      {selectedBranch.subBranches.map((sub) => (
-                        <div key={sub.id} className="p-2.5 bg-slate-50 rounded-xl border border-slate-200 text-xs space-y-1">
-                          <div className="font-bold text-slate-900">{sub.name}</div>
-                          <div className="text-slate-500 text-[11px]">Sector: {sub.sector} · Mgr: {sub.managerName}</div>
-                        </div>
-                      ))}
-                    </div>
+                    {selectedBranch.subBranches && selectedBranch.subBranches.length > 0 ? (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        {selectedBranch.subBranches.map((sub) => (
+                          <div key={sub.id} className="p-2.5 bg-slate-50 rounded-xl border border-slate-200 text-xs space-y-1">
+                            <div className="font-bold text-slate-900">{sub.name}</div>
+                            <div className="text-slate-500 text-[11px]">
+                              Sector: {sub.sector} · Mgr: {sub.managerName}
+                            </div>
+                            {sub.headTellerName && (
+                              <div className="text-emerald-800 font-semibold text-[11px]">
+                                Head Teller: {sub.headTellerName}
+                              </div>
+                            )}
+                            {sub.phone && (
+                              <div className="text-slate-500 font-mono-numbers text-[11px]">
+                                Tel: {sub.phone}
+                              </div>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="text-xs text-slate-500">No sub-branches registered for this branch yet.</p>
+                    )}
                   </div>
                 )}
 

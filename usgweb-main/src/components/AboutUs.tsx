@@ -33,9 +33,12 @@ interface AboutUsProps {
   onUpdateManagerMessage?: (id: string, updated: Partial<ManagerMessage>) => void;
   onDeleteValue?: (id: string) => void;
   employeeOfTheYear?: EmployeeOfTheYear | null;
-  onUpdateEmployeeOfTheYear?: (updates: Partial<EmployeeOfTheYear>) => void;
-  onDeleteEmployeeOfTheYear?: () => void;
-  onCreateEmployeeOfTheYear?: (employee: EmployeeOfTheYear) => void;
+  bestEmployees?: EmployeeOfTheYear[];
+  onSelectEmployeeOfTheYear?: (id: string) => void;
+  onUpdateEmployeeOfTheYear?: (updates: Partial<EmployeeOfTheYear>, id?: string) => Promise<void> | void;
+  onDeleteEmployeeOfTheYear?: (id?: string) => Promise<void> | void;
+  onCreateEmployeeOfTheYear?: (employee: EmployeeOfTheYear) => Promise<void> | void;
+  onRestoreDefaultEmployeeOfTheYear?: () => Promise<void> | void;
 }
 
 
@@ -49,9 +52,12 @@ export const AboutUs: React.FC<AboutUsProps> = ({
   onUpdateManagerMessage,
   onDeleteValue,
   employeeOfTheYear,
+  bestEmployees,
+  onSelectEmployeeOfTheYear,
   onUpdateEmployeeOfTheYear,
   onDeleteEmployeeOfTheYear,
   onCreateEmployeeOfTheYear,
+  onRestoreDefaultEmployeeOfTheYear,
 }) => {
   const getValueIcon = (iconName: string) => {
     switch (iconName.toLowerCase()) {
@@ -352,11 +358,14 @@ export const AboutUs: React.FC<AboutUsProps> = ({
         <div className="pt-8">
           <BestEmployeeCard
             employee={employeeOfTheYear}
+            employees={bestEmployees}
+            onSelectEmployee={onSelectEmployeeOfTheYear}
             currentLang={currentLang}
             isAdmin={isAdmin}
             onUpdateEmployee={onUpdateEmployeeOfTheYear}
             onDeleteEmployee={onDeleteEmployeeOfTheYear}
             onCreateEmployee={onCreateEmployeeOfTheYear}
+            onRestoreDefaultEmployee={onRestoreDefaultEmployeeOfTheYear}
             variant="section"
           />
         </div>

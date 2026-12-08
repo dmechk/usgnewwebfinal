@@ -150,7 +150,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
               {stats.totalStaff}
             </div>
             <p className="text-xs text-slate-500 mt-1">
-              Active accounts across IT, Board, HR, DAF, and Media
+              Active accounts across IT, Board, HR, DAF, Loan Officers, and Media
             </p>
           </div>
           <button

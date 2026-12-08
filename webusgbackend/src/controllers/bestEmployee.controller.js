@@ -1,7 +1,9 @@
 'use strict';
 
+const mongoose = require('mongoose');
 const { StatusCodes } = require('http-status-codes');
 const BestEmployee = require('../models/BestEmployee');
+const SiteSettings = require('../models/SiteSettings');
 const AppError = require('../utils/appError');
 
 const INITIAL_EMPLOYEE = {
@@ -20,13 +22,21 @@ const INITIAL_EMPLOYEE = {
   active: true,
 };
 
+function sanitizePayload(body = {}) {
+  const { id, _id, createdAt, updatedAt, __v, ...rest } = body;
+  if (typeof rest.name === 'string') rest.name = rest.name.trim();
+  if (typeof rest.roleEn === 'string') rest.roleEn = rest.roleEn.trim();
+  if (typeof rest.departmentEn === 'string') rest.departmentEn = rest.departmentEn.trim();
+
+  if (rest.roleEn && !rest.roleRw) rest.roleRw = rest.roleEn;
+  if (rest.departmentEn && !rest.departmentRw) rest.departmentRw = rest.departmentEn;
+  if (rest.citationEn && !rest.citationRw) rest.citationRw = rest.citationEn;
+  return rest;
+}
+
 async function listBestEmployees(req, res, next) {
   try {
-    let employees = await BestEmployee.find().sort({ createdAt: -1 });
-    if (employees.length === 0) {
-      const created = await BestEmployee.create(INITIAL_EMPLOYEE);
-      employees = [created];
-    }
+    const employees = await BestEmployee.find().sort({ createdAt: -1 });
     return res.status(StatusCodes.OK).json(employees);
   } catch (err) {
     return next(err);
@@ -35,7 +45,20 @@ async function listBestEmployees(req, res, next) {
 
 async function createBestEmployee(req, res, next) {
   try {
-    const created = await BestEmployee.create(req.body);
+    const payload = sanitizePayload(req.body);
+    if (!payload.name || !payload.roleEn || !payload.departmentEn) {
+      throw new AppError(
+        'Name, English role, and English department are required',
+        StatusCodes.BAD_REQUEST
+      );
+    }
+
+    const created = await BestEmployee.create(payload);
+    await SiteSettings.updateOne(
+      { key: 'global' },
+      { $set: { bestEmployeeInitialized: true } },
+      { upsert: true }
+    );
     return res.status(StatusCodes.CREATED).json(created);
   } catch (err) {
     return next(err);
@@ -45,7 +68,12 @@ async function createBestEmployee(req, res, next) {
 async function updateBestEmployee(req, res, next) {
   try {
     const { id } = req.params;
-    const updated = await BestEmployee.findByIdAndUpdate(id, req.body, {
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      throw new AppError('Invalid employee record ID', StatusCodes.BAD_REQUEST);
+    }
+
+    const payload = sanitizePayload(req.body);
+    const updated = await BestEmployee.findByIdAndUpdate(id, payload, {
       new: true,
       runValidators: true,
     });
@@ -61,8 +89,40 @@ async function updateBestEmployee(req, res, next) {
 async function deleteBestEmployee(req, res, next) {
   try {
     const { id } = req.params;
-    await BestEmployee.findByIdAndDelete(id);
-    return res.status(StatusCodes.OK).json({ success: true, message: 'Deleted successfully' });
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      throw new AppError('Invalid employee record ID', StatusCodes.BAD_REQUEST);
+    }
+
+    const deleted = await BestEmployee.findByIdAndDelete(id);
+    if (!deleted) {
+      throw new AppError('Employee record not found', StatusCodes.NOT_FOUND);
+    }
+
+    await SiteSettings.updateOne(
+      { key: 'global' },
+      { $set: { bestEmployeeInitialized: true } },
+      { upsert: true }
+    );
+
+    return res.status(StatusCodes.OK).json({
+      success: true,
+      id,
+      message: 'Deleted successfully',
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+async function restoreDefaultBestEmployee(req, res, next) {
+  try {
+    const created = await BestEmployee.create(INITIAL_EMPLOYEE);
+    await SiteSettings.updateOne(
+      { key: 'global' },
+      { $set: { bestEmployeeInitialized: true } },
+      { upsert: true }
+    );
+    return res.status(StatusCodes.CREATED).json(created);
   } catch (err) {
     return next(err);
   }
@@ -73,5 +133,6 @@ module.exports = {
   createBestEmployee,
   updateBestEmployee,
   deleteBestEmployee,
+  restoreDefaultBestEmployee,
   INITIAL_EMPLOYEE,
 };

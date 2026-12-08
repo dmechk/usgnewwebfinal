@@ -107,7 +107,7 @@ export const Gallery: React.FC<GalleryProps> = ({
   // Form Fields
   const [titleEn, setTitleEn] = useState('');
   const [titleRw, setTitleRw] = useState('');
-  const [eventDate, setEventDate] = useState('October 2026');
+  const [eventDate, setEventDate] = useState('');
   const [category, setCategory] = useState<InstitutionMoment['category']>('award');
   const [imageUrl, setImageUrl] = useState('/src/assets/images/moment_cooperative_award_1791994900000.jpg');
   const [additionalImages, setAdditionalImages] = useState<string[]>([]);
@@ -1385,7 +1385,7 @@ export const Gallery: React.FC<GalleryProps> = ({
                     type="text"
                     value={eventDate}
                     onChange={(e) => setEventDate(e.target.value)}
-                    placeholder="e.g. October 2026 or Harvest Season"
+                    placeholder="e.g. Harvest Season"
                     className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs sm:text-sm"
                   />
                 </div>

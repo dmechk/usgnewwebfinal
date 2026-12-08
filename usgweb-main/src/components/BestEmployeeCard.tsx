@@ -1,5 +1,6 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { EmployeeOfTheYear, Language } from '../types';
+import { uploadBestEmployeePhoto } from '../services/bestEmployee.service';
 import {
   Award,
   Trophy,
@@ -17,26 +18,34 @@ import {
   EyeOff,
   AlertTriangle,
   Upload,
+  RotateCcw,
+  Loader2,
 } from 'lucide-react';
 import { ImigongoRibbon } from './ImigongoPattern';
 
 interface BestEmployeeCardProps {
   employee?: EmployeeOfTheYear | null;
+  employees?: EmployeeOfTheYear[];
+  onSelectEmployee?: (id: string) => void;
   currentLang: Language;
   isAdmin?: boolean;
-  onUpdateEmployee?: (updates: Partial<EmployeeOfTheYear>) => void;
-  onDeleteEmployee?: () => void;
-  onCreateEmployee?: (employee: EmployeeOfTheYear) => void;
+  onUpdateEmployee?: (updates: Partial<EmployeeOfTheYear>, id?: string) => Promise<void> | void;
+  onDeleteEmployee?: (id?: string) => Promise<void> | void;
+  onCreateEmployee?: (employee: EmployeeOfTheYear) => Promise<void> | void;
+  onRestoreDefaultEmployee?: () => Promise<void> | void;
   variant?: 'section' | 'card';
 }
 
 export const BestEmployeeCard: React.FC<BestEmployeeCardProps> = ({
   employee,
+  employees = [],
+  onSelectEmployee,
   currentLang,
   isAdmin = false,
   onUpdateEmployee,
   onDeleteEmployee,
   onCreateEmployee,
+  onRestoreDefaultEmployee,
   variant = 'section',
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -45,6 +54,9 @@ export const BestEmployeeCard: React.FC<BestEmployeeCardProps> = ({
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
+  const [statusFeedback, setStatusFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   // Edit form state
   const [formName, setFormName] = useState(employee?.name || '');
@@ -74,6 +86,47 @@ export const BestEmployeeCard: React.FC<BestEmployeeCardProps> = ({
   const [newCitationRw, setNewCitationRw] = useState('');
   const [newCitationFr, setNewCitationFr] = useState('');
   const [newImageUrl, setNewImageUrl] = useState('');
+  const [newActive, setNewActive] = useState(true);
+
+  useEffect(() => {
+    if (employee && !isEditModalOpen) {
+      setFormName(employee.name);
+      setFormRoleEn(employee.roleEn);
+      setFormRoleRw(employee.roleRw || '');
+      setFormRoleFr(employee.roleFr || '');
+      setFormDepartmentEn(employee.departmentEn);
+      setFormDepartmentRw(employee.departmentRw || '');
+      setFormYear(employee.year);
+      setFormMetric(employee.achievementMetric || '');
+      setFormCitationEn(employee.citationEn);
+      setFormCitationRw(employee.citationRw || '');
+      setFormCitationFr(employee.citationFr || '');
+      setFormImageUrl(employee.imageUrl);
+      setFormActive(employee.active ?? true);
+    }
+  }, [employee, isEditModalOpen]);
+
+  const showFeedback = (type: 'success' | 'error', text: string) => {
+    setStatusFeedback({ type, text });
+    setTimeout(() => setStatusFeedback(null), 3500);
+  };
+
+  const openCreateModal = () => {
+    setNewName('');
+    setNewRoleEn('');
+    setNewRoleRw('');
+    setNewRoleFr('');
+    setNewDepartmentEn('');
+    setNewDepartmentRw('');
+    setNewYear(new Date().getFullYear().toString());
+    setNewMetric('');
+    setNewCitationEn('');
+    setNewCitationRw('');
+    setNewCitationFr('');
+    setNewImageUrl('');
+    setNewActive(true);
+    setIsCreateModalOpen(true);
+  };
 
   const openEditModal = () => {
     if (!employee) return;
@@ -93,30 +146,41 @@ export const BestEmployeeCard: React.FC<BestEmployeeCardProps> = ({
     setIsEditModalOpen(true);
   };
 
-  const handleSaveEdit = (e: React.FormEvent) => {
+  const handleSaveEdit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (onUpdateEmployee) {
-      onUpdateEmployee({
-        name: formName,
-        roleEn: formRoleEn,
-        roleRw: formRoleRw || formRoleEn,
-        roleFr: formRoleFr || formRoleEn,
-        departmentEn: formDepartmentEn,
-        departmentRw: formDepartmentRw || formDepartmentEn,
-        year: formYear,
-        achievementMetric: formMetric,
-        citationEn: formCitationEn,
-        citationRw: formCitationRw || formCitationEn,
-        citationFr: formCitationFr || formCitationEn,
-        imageUrl: formImageUrl,
-        active: formActive,
-      });
+    if (!employee || !onUpdateEmployee) return;
+    setIsSaving(true);
+    try {
+      await onUpdateEmployee(
+        {
+          name: formName.trim(),
+          roleEn: formRoleEn.trim(),
+          roleRw: formRoleRw.trim() || formRoleEn.trim(),
+          roleFr: formRoleFr.trim() || formRoleEn.trim(),
+          departmentEn: formDepartmentEn.trim(),
+          departmentRw: formDepartmentRw.trim() || formDepartmentEn.trim(),
+          year: formYear.trim(),
+          achievementMetric: formMetric.trim(),
+          citationEn: formCitationEn.trim(),
+          citationRw: formCitationRw.trim() || formCitationEn.trim(),
+          citationFr: formCitationFr.trim() || formCitationEn.trim(),
+          imageUrl: formImageUrl.trim() || '/src/assets/images/farmers_cooperative_1791989969904.jpg',
+          active: formActive,
+        },
+        employee.id
+      );
+      setIsEditModalOpen(false);
+      showFeedback('success', 'Awardee updated successfully.');
+    } catch (err) {
+      showFeedback('error', (err as Error)?.message || 'Failed to update awardee.');
+    } finally {
+      setIsSaving(false);
     }
-    setIsEditModalOpen(false);
   };
 
-  const handleSaveCreate = (e: React.FormEvent) => {
+  const handleSaveCreate = async (e: React.FormEvent) => {
     e.preventDefault();
+    setIsSaving(true);
     const created: EmployeeOfTheYear = {
       id: `eoty-${Date.now()}`,
       name: newName.trim(),
@@ -131,60 +195,97 @@ export const BestEmployeeCard: React.FC<BestEmployeeCardProps> = ({
       citationRw: newCitationRw.trim() || newCitationEn.trim(),
       citationFr: newCitationFr.trim() || newCitationEn.trim(),
       imageUrl: newImageUrl.trim() || '/src/assets/images/farmers_cooperative_1791989969904.jpg',
-      active: true,
+      active: newActive,
     };
 
-    if (onCreateEmployee) {
-      onCreateEmployee(created);
-    } else if (onUpdateEmployee) {
-      onUpdateEmployee(created);
+    try {
+      if (onCreateEmployee) {
+        await onCreateEmployee(created);
+      } else if (onUpdateEmployee) {
+        await onUpdateEmployee(created);
+      }
+      setIsCreateModalOpen(false);
+      showFeedback('success', 'New awardee created and showcased.');
+    } catch (err) {
+      showFeedback('error', (err as Error)?.message || 'Failed to create awardee.');
+    } finally {
+      setIsSaving(false);
     }
-
-    setIsCreateModalOpen(false);
-    // Reset create fields
-    setNewName('');
-    setNewRoleEn('');
-    setNewRoleRw('');
-    setNewDepartmentEn('');
-    setNewDepartmentRw('');
-    setNewMetric('');
-    setNewCitationEn('');
-    setNewCitationRw('');
-    setNewImageUrl('');
   };
 
-  const handleImageFileChange = (e: React.ChangeEvent<HTMLInputElement>, isCreate = false) => {
+  const handleImageFileChange = async (e: React.ChangeEvent<HTMLInputElement>, isCreate = false) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        if (isCreate) {
-          setNewImageUrl(reader.result);
-        } else {
-          setFormImageUrl(reader.result);
-          if (onUpdateEmployee) {
-            onUpdateEmployee({ imageUrl: reader.result });
-          }
+    setIsUploadingPhoto(true);
+    try {
+      const uploadedUrl = await uploadBestEmployeePhoto(file);
+      if (isCreate) {
+        setNewImageUrl(uploadedUrl);
+      } else {
+        setFormImageUrl(uploadedUrl);
+        if (!isEditModalOpen && employee && onUpdateEmployee) {
+          await onUpdateEmployee({ imageUrl: uploadedUrl }, employee.id);
+          showFeedback('success', 'Awardee photo updated.');
         }
       }
-    };
-    reader.readAsDataURL(file);
-  };
-
-  const handleDelete = () => {
-    if (onDeleteEmployee) {
-      onDeleteEmployee();
-    } else if (onUpdateEmployee) {
-      onUpdateEmployee({ active: false });
+    } catch (err) {
+      showFeedback('error', (err as Error)?.message || 'Failed to upload awardee photo.');
+    } finally {
+      setIsUploadingPhoto(false);
     }
-    setIsDeleteConfirmOpen(false);
   };
 
-  const toggleActiveStatus = () => {
-    if (!employee || !onUpdateEmployee) return;
-    onUpdateEmployee({ active: !employee.active });
+  const handleDelete = async () => {
+    if (!employee) return;
+    setIsSaving(true);
+    try {
+      if (onDeleteEmployee) {
+        await onDeleteEmployee(employee.id);
+      } else if (onUpdateEmployee) {
+        await onUpdateEmployee({ active: false }, employee.id);
+      }
+      setIsDeleteConfirmOpen(false);
+      showFeedback('success', 'Awardee deleted.');
+    } catch (err) {
+      showFeedback('error', (err as Error)?.message || 'Failed to delete awardee.');
+    } finally {
+      setIsSaving(false);
+    }
   };
+
+  const toggleActiveStatus = async () => {
+    if (!employee || !onUpdateEmployee) return;
+    setIsSaving(true);
+    try {
+      await onUpdateEmployee({ active: !employee.active }, employee.id);
+      showFeedback('success', employee.active ? 'Awardee hidden from public view.' : 'Awardee published.');
+    } catch (err) {
+      showFeedback('error', (err as Error)?.message || 'Failed to change visibility.');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleRestoreDefault = async () => {
+    if (!onRestoreDefaultEmployee) return;
+    setIsSaving(true);
+    try {
+      await onRestoreDefaultEmployee();
+      showFeedback('success', 'Default awardee restored.');
+    } catch (err) {
+      showFeedback('error', (err as Error)?.message || 'Failed to restore default awardee.');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const visibleList = (employees && employees.length > 0
+    ? employees
+    : employee
+      ? [employee]
+      : []
+  ).filter((item) => isAdmin || item.active);
 
   function renderCreateModal() {
     if (!isCreateModalOpen) return null;
@@ -313,11 +414,16 @@ export const BestEmployeeCard: React.FC<BestEmployeeCardProps> = ({
                 />
                 <button
                   type="button"
+                  disabled={isUploadingPhoto}
                   onClick={() => newFileInputRef.current?.click()}
-                  className="px-3.5 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-600 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                  className="px-3.5 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-600 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
                 >
-                  <Upload className="w-3.5 h-3.5 text-amber-400" />
-                  <span>Upload File</span>
+                  {isUploadingPhoto ? (
+                    <Loader2 className="w-3.5 h-3.5 text-amber-400 animate-spin" />
+                  ) : (
+                    <Upload className="w-3.5 h-3.5 text-amber-400" />
+                  )}
+                  <span>{isUploadingPhoto ? 'Uploading...' : 'Upload File'}</span>
                 </button>
                 <input
                   type="file"
@@ -329,20 +435,35 @@ export const BestEmployeeCard: React.FC<BestEmployeeCardProps> = ({
               </div>
             </div>
 
+            <div className="flex items-center gap-2 pt-1">
+              <input
+                type="checkbox"
+                id="createActiveToggle"
+                checked={newActive}
+                onChange={(e) => setNewActive(e.target.checked)}
+                className="w-4 h-4 text-emerald-600 rounded bg-slate-800 border-slate-700"
+              />
+              <label htmlFor="createActiveToggle" className="text-xs text-slate-300 font-bold cursor-pointer">
+                Showcase immediately on public About Us page (Active)
+              </label>
+            </div>
+
             <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-800">
               <button
                 type="button"
+                disabled={isSaving}
                 onClick={() => setIsCreateModalOpen(false)}
-                className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-xs font-bold cursor-pointer"
+                className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-xs font-bold cursor-pointer disabled:opacity-60"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="px-5 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-xl text-xs font-black cursor-pointer shadow-md flex items-center gap-1.5"
+                disabled={isSaving || isUploadingPhoto}
+                className="px-5 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-xl text-xs font-black cursor-pointer shadow-md flex items-center gap-1.5 disabled:opacity-60"
               >
-                <Check className="w-4 h-4" />
-                <span>Save & Showcase Awardee</span>
+                {isSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
+                <span>{isSaving ? 'Saving...' : 'Save & Showcase Awardee'}</span>
               </button>
             </div>
           </form>
@@ -364,14 +485,38 @@ export const BestEmployeeCard: React.FC<BestEmployeeCardProps> = ({
           <p className="text-xs text-slate-600">
             No employee of the year is currently showcased on the About Us page. As an administrator, you can add or nominate an awardee.
           </p>
-          <button
-            type="button"
-            onClick={() => setIsCreateModalOpen(true)}
-            className="inline-flex items-center gap-2 px-4 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-xl text-xs font-black shadow-md transition-all cursor-pointer"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Add Best Employee of the Year</span>
-          </button>
+          {statusFeedback && (
+            <div
+              className={`px-3 py-2 rounded-xl text-xs font-bold ${
+                statusFeedback.type === 'success'
+                  ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                  : 'bg-rose-100 text-rose-800 border border-rose-200'
+              }`}
+            >
+              {statusFeedback.text}
+            </div>
+          )}
+          <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+            <button
+              type="button"
+              onClick={openCreateModal}
+              className="inline-flex items-center gap-2 px-4 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-xl text-xs font-black shadow-md transition-all cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Add Best Employee of the Year</span>
+            </button>
+            {onRestoreDefaultEmployee && (
+              <button
+                type="button"
+                disabled={isSaving}
+                onClick={handleRestoreDefault}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 rounded-xl text-xs font-bold shadow-xs transition-all cursor-pointer disabled:opacity-60"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Restore Sample Awardee</span>
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Create Modal */}
@@ -431,15 +576,62 @@ export const BestEmployeeCard: React.FC<BestEmployeeCardProps> = ({
           </div>
           <button
             type="button"
+            disabled={isSaving}
             onClick={toggleActiveStatus}
-            className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-[11px] font-extrabold cursor-pointer"
+            className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-[11px] font-extrabold cursor-pointer disabled:opacity-60"
           >
             Publish Card
           </button>
         </div>
       )}
 
+      {/* Operation Feedback Banner */}
+      {statusFeedback && (
+        <div
+          className={`px-6 py-2 text-xs font-bold flex items-center justify-between border-b ${
+            statusFeedback.type === 'success'
+              ? 'bg-emerald-950/90 text-emerald-200 border-emerald-700/60'
+              : 'bg-rose-950/90 text-rose-200 border-rose-700/60'
+          }`}
+        >
+          <span>{statusFeedback.text}</span>
+          <button type="button" onClick={() => setStatusFeedback(null)} className="opacity-75 hover:opacity-100 cursor-pointer">
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
       <div className="relative p-6 sm:p-10 z-10">
+        {/* Multi-Awardee Switcher (visible when more than 1 awardee exists) */}
+        {visibleList.length > 1 && onSelectEmployee && (
+          <div className="flex flex-wrap items-center gap-2 pb-4 mb-4 border-b border-white/10">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-300 mr-1">
+              Awardees ({visibleList.length}):
+            </span>
+            {visibleList.map((item) => {
+              const isSelected = item.id === employee.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => onSelectEmployee(item.id)}
+                  className={`px-3 py-1 rounded-full text-[11px] font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+                    isSelected
+                      ? 'bg-amber-400 text-slate-950 shadow-sm'
+                      : 'bg-slate-900/60 text-slate-200 hover:bg-slate-800 border border-white/15'
+                  }`}
+                >
+                  <span>{item.name}</span>
+                  <span className="opacity-75">({item.year})</span>
+                  {isAdmin && !item.active && (
+                    <span className="text-[9px] px-1.5 py-0.2 rounded bg-rose-500/40 text-rose-200">Hidden</span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        )}
+
         {/* Top Badges & Header */}
         <div className="flex flex-wrap items-center justify-between gap-4 pb-6 border-b border-white/10">
           <div className="flex items-center gap-2.5">
@@ -486,18 +678,24 @@ export const BestEmployeeCard: React.FC<BestEmployeeCardProps> = ({
 
               <button
                 type="button"
+                disabled={isUploadingPhoto}
                 onClick={() => fileInputRef.current?.click()}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-white border border-slate-600 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-xs"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-white border border-slate-600 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-xs disabled:opacity-60"
                 title="Change Photo"
               >
-                <Camera className="w-3.5 h-3.5 text-emerald-400" />
-                <span>Change Photo</span>
+                {isUploadingPhoto ? (
+                  <Loader2 className="w-3.5 h-3.5 text-emerald-400 animate-spin" />
+                ) : (
+                  <Camera className="w-3.5 h-3.5 text-emerald-400" />
+                )}
+                <span>{isUploadingPhoto ? 'Uploading...' : 'Change Photo'}</span>
               </button>
 
               <button
                 type="button"
+                disabled={isSaving}
                 onClick={toggleActiveStatus}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-white border border-slate-600 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-xs"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-white border border-slate-600 rounded-xl text-xs font-bold transition-all cursor-pointer shadow-xs disabled:opacity-60"
                 title={employee.active ? 'Hide from public' : 'Publish to public'}
               >
                 {employee.active ? (
@@ -515,7 +713,7 @@ export const BestEmployeeCard: React.FC<BestEmployeeCardProps> = ({
 
               <button
                 type="button"
-                onClick={() => setIsCreateModalOpen(true)}
+                onClick={openCreateModal}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-extrabold transition-all cursor-pointer shadow-md"
                 title="Create or nominate a new awardee"
               >
@@ -775,17 +973,19 @@ export const BestEmployeeCard: React.FC<BestEmployeeCardProps> = ({
               <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-800">
                 <button
                   type="button"
+                  disabled={isSaving}
                   onClick={() => setIsEditModalOpen(false)}
-                  className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-xs font-bold cursor-pointer"
+                  className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-xs font-bold cursor-pointer disabled:opacity-60"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-xl text-xs font-black cursor-pointer shadow-md flex items-center gap-1.5"
+                  disabled={isSaving || isUploadingPhoto}
+                  className="px-5 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-xl text-xs font-black cursor-pointer shadow-md flex items-center gap-1.5 disabled:opacity-60"
                 >
-                  <Check className="w-4 h-4" />
-                  <span>Save Changes</span>
+                  {isSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
+                  <span>{isSaving ? 'Saving...' : 'Save Changes'}</span>
                 </button>
               </div>
             </form>
@@ -814,11 +1014,12 @@ export const BestEmployeeCard: React.FC<BestEmployeeCardProps> = ({
               </button>
               <button
                 type="button"
+                disabled={isSaving}
                 onClick={handleDelete}
-                className="px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-md"
+                className="px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-md disabled:opacity-60"
               >
-                <Trash2 className="w-4 h-4" />
-                <span>Yes, Remove</span>
+                {isSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
+                <span>{isSaving ? 'Removing...' : 'Yes, Remove'}</span>
               </button>
             </div>
           </div>
