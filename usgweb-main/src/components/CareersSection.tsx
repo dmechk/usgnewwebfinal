@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { Language, JobPosting, JobApplication, EmploymentTypeItem, EmployeeOfTheYear } from '../types';
+import { Language, JobPosting, JobApplication, EmploymentTypeItem, EmployeeOfTheYear, SupportingDocumentItem } from '../types';
 import { SACCO_INFO, INITIAL_JOB_APPLICATIONS } from '../data/saccoData';
 import { BestEmployeeCard } from './BestEmployeeCard';
+import { SupportingDocumentsUploader, SupportingDocumentsList } from './SupportingDocumentsUploader';
 import {
   Briefcase,
   MapPin,
@@ -50,7 +51,9 @@ import {
   isCareerClosed,
   isCareerDeadlineReached,
   normalizeCareerDeadline,
+  toDateTimeLocalInput,
 } from '../utils/careerStatus';
+import { CareerCountdownTimer } from './CareerCountdownTimer';
 
 interface CareersSectionProps {
   currentLang: Language;
@@ -61,7 +64,7 @@ interface CareersSectionProps {
   initialJobId?: string | null;
   openApplyInitially?: boolean;
   onOpenAdminConsole?: (tab?: string) => void;
-  onAddJobPosting?: (job: Omit<JobPosting, 'id' | 'postedDate'>) => void;
+  onAddJobPosting?: (job: Omit<JobPosting, 'id' | 'postedDate'> & { postedDate?: string }) => void;
   onUpdateJobPosting?: (id: string, updated: Partial<JobPosting>) => void;
   onDeleteJobPosting?: (id: string) => void;
   onSubmitJobApplication: (app: Omit<JobApplication, 'id' | 'appliedDate' | 'status'>) => void;
@@ -160,6 +163,7 @@ export const CareersSection: React.FC<CareersSectionProps> = ({
   const [applyCvFileData, setApplyCvFileData] = useState('');
   const [applyMotivationFileName, setApplyMotivationFileName] = useState('');
   const [applyMotivationFileData, setApplyMotivationFileData] = useState('');
+  const [applySupportingDocs, setApplySupportingDocs] = useState<SupportingDocumentItem[]>([]);
   const [applySubmittedRef, setApplySubmittedRef] = useState<string | null>(null);
   const [applyErrorMsg, setApplyErrorMsg] = useState('');
 
@@ -176,8 +180,14 @@ export const CareersSection: React.FC<CareersSectionProps> = ({
   const [formLocation, setFormLocation] = useState('Gakenke Head Office');
   const [formType, setFormType] = useState<string>('full_time');
   const [formSalary, setFormSalary] = useState('Competitive SACCO Scale');
-  const [formDeadline, setFormDeadline] = useState('2026-11-15');
-  const [formStatus, setFormStatus] = useState<'open' | 'closed'>('open');
+  const [formPostedDate, setFormPostedDate] = useState(() =>
+    toDateTimeLocalInput(new Date().toISOString().slice(0, 10), '08:00')
+  );
+  const [formDeadline, setFormDeadline] = useState(() =>
+    toDateTimeLocalInput(new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10), '23:59')
+  );
+  const [formStatus, setFormStatus] = useState<'open' | 'closed' | 'hidden' | 'archived'>('open');
+  const [adminStatusFilter, setAdminStatusFilter] = useState<'all' | 'open' | 'closed' | 'hidden' | 'archived'>('all');
   const [formDescEn, setFormDescEn] = useState('');
   const [formDescRw, setFormDescRw] = useState('');
   const [formReqsEn, setFormReqsEn] = useState('');
@@ -275,6 +285,7 @@ export const CareersSection: React.FC<CareersSectionProps> = ({
   const [newAppComment, setNewAppComment] = useState('');
   const [newAppMotivationFileName, setNewAppMotivationFileName] = useState('');
   const [newAppMotivationFileData, setNewAppMotivationFileData] = useState('');
+  const [newAppSupportingDocs, setNewAppSupportingDocs] = useState<SupportingDocumentItem[]>([]);
 
   // Handlers for In-Page Application Form
   const handleOpenInPageApply = (job: JobPosting | null) => {
@@ -385,6 +396,7 @@ export const CareersSection: React.FC<CareersSectionProps> = ({
       cvFileData: applyCvFileData || undefined,
       motivationLetterFileName: applyMotivationFileName || undefined,
       motivationLetterFileData: applyMotivationFileData || undefined,
+      supportingDocuments: applySupportingDocs.length > 0 ? applySupportingDocs : undefined,
     });
 
     setApplySubmittedRef(refCode);
@@ -398,6 +410,7 @@ export const CareersSection: React.FC<CareersSectionProps> = ({
     setApplyCvFileData('');
     setApplyMotivationFileName('');
     setApplyMotivationFileData('');
+    setApplySupportingDocs([]);
 
     if (isAdmin) {
       setCareersTab('applicants');
@@ -414,7 +427,10 @@ export const CareersSection: React.FC<CareersSectionProps> = ({
     setFormLocation('Gakenke Head Office');
     setFormType('full_time');
     setFormSalary('Competitive SACCO Scale');
-    setFormDeadline(new Date(Date.now() + 30 * 86400000).toISOString().split('T')[0]);
+    setFormPostedDate(toDateTimeLocalInput(new Date().toISOString(), '08:00'));
+    setFormDeadline(
+      toDateTimeLocalInput(new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10), '23:59')
+    );
     setFormStatus('open');
     setFormDescEn('');
     setFormDescRw('');
@@ -442,8 +458,9 @@ export const CareersSection: React.FC<CareersSectionProps> = ({
     setFormLocation(job.location);
     setFormType(job.employmentType);
     setFormSalary(job.salaryRange || 'Competitive SACCO Scale');
-    setFormDeadline(normalizeCareerDeadline(job.deadline) || job.deadline);
-    setFormStatus(isCareerClosed(job) ? 'closed' : job.status);
+    setFormPostedDate(toDateTimeLocalInput(job.postedDate, '08:00') || job.postedDate);
+    setFormDeadline(toDateTimeLocalInput(job.deadline, '23:59') || job.deadline);
+    setFormStatus(getCareerStatusInfo(job).effectiveStatus);
     setFormDescEn(job.descriptionEn);
     setFormDescRw(job.descriptionRw);
     setFormReqsEn(job.requirementsEn.join('\n'));
@@ -487,8 +504,14 @@ export const CareersSection: React.FC<CareersSectionProps> = ({
         location: formLocation,
         employmentType: formType,
         salaryRange: formSalary,
+        postedDate: formPostedDate,
         deadline: formDeadline,
-        status: isCareerDeadlineReached(formDeadline) ? 'closed' : formStatus,
+        status:
+          formStatus === 'hidden'
+            ? 'hidden'
+            : isCareerDeadlineReached(formDeadline)
+              ? 'archived'
+              : formStatus,
         descriptionEn: formDescEn,
         descriptionRw: formDescRw || formDescEn,
         requirementsEn: reqsEnArray,
@@ -505,8 +528,14 @@ export const CareersSection: React.FC<CareersSectionProps> = ({
         location: formLocation,
         employmentType: formType,
         salaryRange: formSalary,
+        postedDate: formPostedDate,
         deadline: formDeadline,
-        status: isCareerDeadlineReached(formDeadline) ? 'closed' : formStatus,
+        status:
+          formStatus === 'hidden'
+            ? 'hidden'
+            : isCareerDeadlineReached(formDeadline)
+              ? 'archived'
+              : formStatus,
         descriptionEn: formDescEn,
         descriptionRw: formDescRw || formDescEn,
         requirementsEn: reqsEnArray,
@@ -594,6 +623,7 @@ export const CareersSection: React.FC<CareersSectionProps> = ({
       rating: 4,
       motivationLetterFileName: newAppMotivationFileName || undefined,
       motivationLetterFileData: newAppMotivationFileData || undefined,
+      supportingDocuments: newAppSupportingDocs.length > 0 ? newAppSupportingDocs : undefined,
     };
 
     if (onAddJobApplication) {
@@ -608,10 +638,18 @@ export const CareersSection: React.FC<CareersSectionProps> = ({
     setNewAppComment('');
     setNewAppMotivationFileName('');
     setNewAppMotivationFileData('');
+    setNewAppSupportingDocs([]);
   };
 
-  // Filtered Vacancies
+  // Filtered Vacancies (automatically hides Hidden and Archived/Expired vacancies from public visitors)
   const filteredJobs = jobPostings.filter((job) => {
+    const statusInfo = getCareerStatusInfo(job);
+    if (!isAdmin && !statusInfo.isPubliclyVisible) {
+      return false;
+    }
+    if (isAdmin && adminStatusFilter !== 'all' && statusInfo.effectiveStatus !== adminStatusFilter) {
+      return false;
+    }
     if (selectedType !== 'all' && job.employmentType !== selectedType) {
       return false;
     }
@@ -1284,6 +1322,14 @@ export const CareersSection: React.FC<CareersSectionProps> = ({
                       </span>
                     </div>
                   </div>
+
+                  {/* Other Supporting Documents (Degree, Certificates, Work Experience, etc.) */}
+                  <SupportingDocumentsUploader
+                    documents={applySupportingDocs}
+                    onChange={setApplySupportingDocs}
+                    onError={setApplyErrorMsg}
+                    compact
+                  />
                 </div>
 
                 <div className="flex items-center justify-between pt-3 border-t border-slate-200">
@@ -1408,12 +1454,14 @@ export const CareersSection: React.FC<CareersSectionProps> = ({
                     className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs sm:text-sm font-bold cursor-pointer"
                   >
                     <option value="open">Open (Accepting Applications)</option>
-                    <option value="closed">Closed</option>
+                    <option value="closed">Closed (Visible, Applications Stopped)</option>
+                    <option value="hidden">Hidden (Removed from Public View)</option>
+                    <option value="archived">Archived / Expired</option>
                   </select>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">Work Location</label>
                   <input
@@ -1433,22 +1481,33 @@ export const CareersSection: React.FC<CareersSectionProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Application Deadline</label>
+                  <label className="block font-bold text-slate-700 mb-1">Posted On (Date &amp; Time)</label>
                   <input
-                    type="date"
+                    type="datetime-local"
+                    value={formPostedDate}
+                    onChange={(e) => setFormPostedDate(e.target.value)}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs sm:text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Application Deadline (Date &amp; Time)</label>
+                  <input
+                    type="datetime-local"
                     value={formDeadline}
                     onChange={(e) => {
                       const nextDate = e.target.value;
                       setFormDeadline(nextDate);
-                      if (isCareerDeadlineReached(nextDate)) {
-                        setFormStatus('closed');
+                      if (isCareerDeadlineReached(nextDate) && formStatus !== 'hidden') {
+                        setFormStatus('archived');
+                      } else if (!isCareerDeadlineReached(nextDate) && formStatus === 'archived') {
+                        setFormStatus('open');
                       }
                     }}
                     className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs sm:text-sm"
                   />
-                  {isCareerDeadlineReached(formDeadline) && (
+                  {isCareerDeadlineReached(formDeadline) && formStatus !== 'hidden' && (
                     <span className="text-[11px] font-semibold text-rose-600 block mt-1">
-                      Deadline passed — vacancy status will remain Closed until a future date is selected.
+                      Deadline passed — vacancy will auto-archive until a future date/time is selected.
                     </span>
                   )}
                 </div>
@@ -1599,6 +1658,19 @@ export const CareersSection: React.FC<CareersSectionProps> = ({
                     </option>
                   ))}
                 </select>
+                {isAdmin && (
+                  <select
+                    value={adminStatusFilter}
+                    onChange={(e) => setAdminStatusFilter(e.target.value as any)}
+                    className="px-3 py-1.5 bg-amber-50 border border-amber-200 rounded-xl text-xs font-bold text-amber-900 focus:outline-hidden"
+                  >
+                    <option value="all">All Statuses ({jobPostings.length})</option>
+                    <option value="open">Open ({jobPostings.filter((j) => getCareerStatusInfo(j).effectiveStatus === 'open').length})</option>
+                    <option value="closed">Closed ({jobPostings.filter((j) => getCareerStatusInfo(j).effectiveStatus === 'closed').length})</option>
+                    <option value="hidden">Hidden ({jobPostings.filter((j) => getCareerStatusInfo(j).effectiveStatus === 'hidden').length})</option>
+                    <option value="archived">Archived / Expired ({jobPostings.filter((j) => getCareerStatusInfo(j).effectiveStatus === 'archived').length})</option>
+                  </select>
+                )}
               </div>
             </div>
 
@@ -1659,9 +1731,17 @@ export const CareersSection: React.FC<CareersSectionProps> = ({
                             </span>
                           </div>
 
-                          {isClosed ? (
+                          {statusInfo.isHidden ? (
+                            <span className="bg-amber-100 text-amber-900 text-[10px] font-bold px-2.5 py-0.5 rounded-full uppercase tracking-wider">
+                              Hidden
+                            </span>
+                          ) : statusInfo.isArchived ? (
+                            <span className="bg-rose-100 text-rose-800 text-[10px] font-bold px-2.5 py-0.5 rounded-full uppercase tracking-wider">
+                              Archived · Expired
+                            </span>
+                          ) : isClosed ? (
                             <span className="bg-red-100 text-red-800 text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider">
-                              {statusInfo.reason === 'deadline_reached' ? 'Closed · Deadline Reached' : 'Closed'}
+                              Closed
                             </span>
                           ) : (
                             <span className="bg-emerald-100 text-emerald-800 text-[10px] font-bold px-2.5 py-0.5 rounded-full uppercase tracking-wider flex items-center gap-1">
@@ -1691,12 +1771,18 @@ export const CareersSection: React.FC<CareersSectionProps> = ({
                           {jobDesc}
                         </p>
 
-                        {/* Meta Chips: Location & Deadline */}
-                        <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500 mb-4 pb-3 border-b border-slate-100">
+                        {/* Meta Chips: Location, Posted On & Deadline */}
+                        <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500 mb-3 pb-3 border-b border-slate-100">
                           <div className="flex items-center gap-1.5">
                             <MapPin className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                             <span className="truncate">{job.location}</span>
                           </div>
+                          {job.postedDate && (
+                            <div className="flex items-center gap-1.5">
+                              <Clock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                              <span>Posted: <strong className="text-slate-700 font-medium">{normalizeCareerDeadline(job.postedDate) || job.postedDate}</strong></span>
+                            </div>
+                          )}
                           <div className="flex items-center gap-1.5">
                             <Calendar className={`w-3.5 h-3.5 shrink-0 ${statusInfo.isExpired ? 'text-red-500' : 'text-emerald-600'}`} />
                             <span>
@@ -1706,6 +1792,22 @@ export const CareersSection: React.FC<CareersSectionProps> = ({
                               </strong>
                             </span>
                           </div>
+                        </div>
+
+                        {/* Live Countdown Timer (Days : Hours : Mins : Secs) */}
+                        <div className="mb-4">
+                          <CareerCountdownTimer
+                            jobId={job.id}
+                            postedDate={job.postedDate}
+                            deadline={job.deadline}
+                            status={statusInfo.effectiveStatus}
+                            compact
+                            onExpire={(expiredJobId) => {
+                              if (onUpdateJobPosting && job.status !== 'hidden' && job.status !== 'archived') {
+                                onUpdateJobPosting(expiredJobId, { status: 'archived' });
+                              }
+                            }}
+                          />
                         </div>
 
                         {/* Key Requirements with CheckCircle2 (ProductCatalog style) */}
@@ -1822,10 +1924,28 @@ export const CareersSection: React.FC<CareersSectionProps> = ({
 
                             <button
                               type="button"
+                              onClick={() =>
+                                onUpdateJobPosting &&
+                                onUpdateJobPosting(job.id, {
+                                  status: statusInfo.isHidden ? (statusInfo.isExpired ? 'archived' : 'open') : 'hidden',
+                                })
+                              }
+                              className={`px-2 py-1.5 border rounded-lg text-[11px] font-bold transition-colors cursor-pointer ${
+                                statusInfo.isHidden
+                                  ? 'bg-amber-100 text-amber-900 border-amber-300 hover:bg-amber-200'
+                                  : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200'
+                              }`}
+                              title={statusInfo.isHidden ? 'Unhide vacancy' : 'Hide vacancy from public'}
+                            >
+                              {statusInfo.isHidden ? 'Unhide' : 'Hide'}
+                            </button>
+
+                            <button
+                              type="button"
                               onClick={() => {
                                 if (!onUpdateJobPosting) return;
                                 if (isClosed && statusInfo.isExpired) {
-                                  alert(`This vacancy's deadline (${job.deadline}) has passed. Please click Edit to set a future deadline date before reopening applications.`);
+                                  alert(`This vacancy's deadline (${normalizeCareerDeadline(job.deadline) || job.deadline}) has passed. Please click Edit to set a future deadline date before reopening applications.`);
                                   openEditModal(job);
                                   return;
                                 }
@@ -2080,6 +2200,14 @@ export const CareersSection: React.FC<CareersSectionProps> = ({
                         </span>
                       </div>
                     </div>
+                  </div>
+
+                  <div>
+                    <SupportingDocumentsUploader
+                      documents={newAppSupportingDocs}
+                      onChange={setNewAppSupportingDocs}
+                      compact
+                    />
                   </div>
 
                   <div>
@@ -2426,6 +2554,12 @@ export const CareersSection: React.FC<CareersSectionProps> = ({
                                   <span className="truncate max-w-[120px]">{app.motivationLetterFileName}</span>
                                 </div>
                               )}
+                              {app.supportingDocuments && app.supportingDocuments.length > 0 && (
+                                <div className="text-[11px] text-emerald-700 font-bold mt-0.5 flex items-center gap-1">
+                                  <FileText className="w-3 h-3 text-emerald-600" />
+                                  <span>+{app.supportingDocuments.length} Supporting Doc{app.supportingDocuments.length > 1 ? 's' : ''}</span>
+                                </div>
+                              )}
                               <button
                                 type="button"
                                 onClick={() => handleQuickEditQualifications(app)}
@@ -2702,6 +2836,15 @@ export const CareersSection: React.FC<CareersSectionProps> = ({
                                           </div>
                                         ) : (
                                           <span className="text-slate-400 italic text-[11px] block">No Motivation Letter attached</span>
+                                        )}
+
+                                        {app.supportingDocuments && app.supportingDocuments.length > 0 && (
+                                          <div className="pt-1.5 space-y-1">
+                                            <span className="text-slate-500 block text-[10px] font-bold">
+                                              Other Supporting Documents ({app.supportingDocuments.length}):
+                                            </span>
+                                            <SupportingDocumentsList documents={app.supportingDocuments} compact />
+                                          </div>
                                         )}
                                       </div>
                                     </div>

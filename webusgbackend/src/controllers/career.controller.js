@@ -7,15 +7,18 @@ const { logAudit } = require('../services/audit.service');
 const {
   isCareerDeadlineReached,
   getEffectiveCareerStatus,
+  isCareerPubliclyVisible,
 } = require('../utils/careerStatus');
+
+const VALID_CAREER_STATUSES = ['open', 'closed', 'hidden', 'archived'];
 
 async function listCareers(req, res, next) {
   try {
-    const { department, isPublished, search, page = 1, limit = 20 } = req.query;
+    const { department, isPublished, search, page = 1, limit = 50 } = req.query;
     const filter = {};
 
     if (department) filter.department = department;
-    if (isPublished !== undefined) {
+    if (isPublished !== undefined && !req.user) {
       filter.isPublished = isPublished === 'true';
     } else if (!req.user) {
       filter.isPublished = true;
@@ -27,36 +30,42 @@ async function listCareers(req, res, next) {
     }
 
     const pageNum = Math.max(1, parseInt(page, 10) || 1);
-    const limitNum = Math.min(100, Math.max(1, parseInt(limit, 10) || 20));
+    const limitNum = Math.min(100, Math.max(1, parseInt(limit, 10) || 50));
     const skip = (pageNum - 1) * limitNum;
 
-    const [careers, total] = await Promise.all([
-      Career.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limitNum),
-      Career.countDocuments(filter),
-    ]);
+    const allMatching = await Career.find(filter).sort({ createdAt: -1 });
 
-    // Auto-close any careers whose deadline has passed
+    // Auto-archive any expired careers (except manually hidden) cleanly in MongoDB
     const expiredIds = [];
-    const normalizedCareers = careers.map((career) => {
-      const effectiveStatus = getEffectiveCareerStatus(career);
-      if (career.status !== 'closed' && isCareerDeadlineReached(career.deadline)) {
+    const normalizedCareers = allMatching.map((career) => {
+      const expired = isCareerDeadlineReached(career.deadline);
+      if (expired && career.status !== 'archived' && career.status !== 'hidden') {
         expiredIds.push(career._id);
-        career.status = 'closed';
+        career.status = 'archived';
       }
+      const effectiveStatus = getEffectiveCareerStatus(career);
       const obj = career.toJSON();
       obj.status = effectiveStatus;
-      obj.deadlineExpired = isCareerDeadlineReached(career.deadline);
+      obj.deadlineExpired = expired;
       return obj;
     });
 
     if (expiredIds.length > 0) {
-      await Career.updateMany({ _id: { $in: expiredIds } }, { $set: { status: 'closed' } });
+      await Career.updateMany({ _id: { $in: expiredIds } }, { $set: { status: 'archived' } });
     }
+
+    // Public visitors do NOT see hidden or archived/expired job postings
+    const visibleCareers = req.user
+      ? normalizedCareers
+      : normalizedCareers.filter((c) => isCareerPubliclyVisible(c));
+
+    const total = visibleCareers.length;
+    const pagedCareers = visibleCareers.slice(skip, skip + limitNum);
 
     return res.status(StatusCodes.OK).json({
       success: true,
       data: {
-        careers: normalizedCareers,
+        careers: pagedCareers,
         pagination: {
           total,
           page: pageNum,
@@ -78,13 +87,20 @@ async function getCareer(req, res, next) {
         code: 'NOT_FOUND',
       });
     }
-    if (career.status !== 'closed' && isCareerDeadlineReached(career.deadline)) {
-      career.status = 'closed';
+    const expired = isCareerDeadlineReached(career.deadline);
+    if (expired && career.status !== 'archived' && career.status !== 'hidden') {
+      career.status = 'archived';
       await career.save();
     }
     const obj = career.toJSON();
     obj.status = getEffectiveCareerStatus(career);
-    obj.deadlineExpired = isCareerDeadlineReached(career.deadline);
+    obj.deadlineExpired = expired;
+
+    if (!req.user && !isCareerPubliclyVisible(obj)) {
+      throw new AppError('This vacancy is archived or no longer publicly visible.', StatusCodes.NOT_FOUND, {
+        code: 'CAREER_UNAVAILABLE',
+      });
+    }
     return res.status(StatusCodes.OK).json({ success: true, data: { career: obj } });
   } catch (err) {
     return next(err);
@@ -103,12 +119,21 @@ async function createCareer(req, res, next) {
       deadline,
       status,
       isPublished,
+      publishedAt,
+      postedDate,
     } = req.body;
 
     const parsedDeadline = deadline ? new Date(deadline) : null;
     const deadlinePassed = isCareerDeadlineReached(parsedDeadline);
-    const resolvedStatus = deadlinePassed ? 'closed' : status === 'closed' ? 'closed' : 'open';
+    const requestedStatus = VALID_CAREER_STATUSES.includes(status) ? status : 'open';
+    const resolvedStatus =
+      deadlinePassed && requestedStatus !== 'hidden' ? 'archived' : requestedStatus;
     const resolvedPublished = isPublished !== undefined ? Boolean(isPublished) : true;
+    const resolvedPublishedAt = publishedAt || postedDate
+      ? new Date(publishedAt || postedDate)
+      : resolvedPublished
+        ? new Date()
+        : null;
 
     const career = await Career.create({
       title,
@@ -120,7 +145,7 @@ async function createCareer(req, res, next) {
       deadline: parsedDeadline,
       status: resolvedStatus,
       isPublished: resolvedPublished,
-      publishedAt: resolvedPublished ? new Date() : null,
+      publishedAt: resolvedPublishedAt,
       createdBy: req.user ? req.user.id : null,
     });
 
@@ -129,7 +154,7 @@ async function createCareer(req, res, next) {
       action: 'CAREER_CREATED',
       resourceType: 'Career',
       resourceId: career.id,
-      details: { title: career.title, department: career.department },
+      details: { title: career.title, department: career.department, status: career.status },
       req,
     });
 
@@ -162,6 +187,8 @@ async function updateCareer(req, res, next) {
       deadline,
       status,
       isPublished,
+      publishedAt,
+      postedDate,
     } = req.body;
 
     if (title) career.title = title;
@@ -171,18 +198,26 @@ async function updateCareer(req, res, next) {
     if (description) career.description = description;
     if (requirements !== undefined) career.requirements = requirements;
     if (deadline !== undefined) career.deadline = deadline ? new Date(deadline) : null;
+    if (publishedAt !== undefined || postedDate !== undefined) {
+      const nextPosted = publishedAt || postedDate;
+      career.publishedAt = nextPosted ? new Date(nextPosted) : career.publishedAt;
+    }
     if (isPublished !== undefined) {
       career.isPublished = Boolean(isPublished);
       if (career.isPublished && !career.publishedAt) career.publishedAt = new Date();
     }
 
     const deadlinePassed = isCareerDeadlineReached(career.deadline);
-    if (status === 'closed' || deadlinePassed) {
-      career.status = 'closed';
+    if (status === 'hidden') {
+      career.status = 'hidden';
+    } else if (status === 'archived' || (deadlinePassed && status !== 'closed')) {
+      career.status = 'archived';
+    } else if (status === 'closed') {
+      career.status = deadlinePassed ? 'archived' : 'closed';
     } else if (status === 'open') {
-      career.status = 'open';
-    } else if (deadline !== undefined && !deadlinePassed && career.status === 'closed') {
-      // Admin extended deadline to a valid future date without forcing closed
+      career.status = deadlinePassed ? 'archived' : 'open';
+    } else if (deadline !== undefined && !deadlinePassed && (career.status === 'closed' || career.status === 'archived')) {
+      // Admin extended deadline to a valid future date without forcing closed/hidden
       career.status = 'open';
     }
 
@@ -193,7 +228,7 @@ async function updateCareer(req, res, next) {
       action: 'CAREER_UPDATED',
       resourceType: 'Career',
       resourceId: career.id,
-      details: { title: career.title },
+      details: { title: career.title, status: career.status },
       req,
     });
 

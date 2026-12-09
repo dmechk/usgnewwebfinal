@@ -3,9 +3,11 @@ import {
   ArrowLeft, Briefcase, User, Phone, Mail, IdCard,
   MapPin, GraduationCap, FileText, Upload, CheckCircle2, AlertCircle, Send
 } from 'lucide-react';
-import type { JobPosting, JobApplication, Language } from '../types';
+import type { JobPosting, JobApplication, Language, SupportingDocumentItem } from '../types';
 import { useDropdownGroup, getLocalizedOptionLabel } from '../utils/dropdownOptions';
-import { getCareerStatusInfo } from '../utils/careerStatus';
+import { getCareerStatusInfo, normalizeCareerDeadline } from '../utils/careerStatus';
+import { CareerCountdownTimer } from './CareerCountdownTimer';
+import { SupportingDocumentsUploader } from './SupportingDocumentsUploader';
 
 interface JobApplyPageProps {
   job: JobPosting | null;
@@ -39,6 +41,7 @@ export const JobApplyPage: React.FC<JobApplyPageProps> = ({
   const [cvFileData, setCvFileData] = useState('');
   const [motivFileName, setMotivFileName] = useState('');
   const [motivFileData, setMotivFileData] = useState('');
+  const [supportingDocuments, setSupportingDocuments] = useState<SupportingDocumentItem[]>([]);
   const [errorMsg, setErrorMsg] = useState('');
   const [submitted, setSubmitted] = useState<string | null>(null);
 
@@ -106,6 +109,7 @@ export const JobApplyPage: React.FC<JobApplyPageProps> = ({
       cvFileData: cvFileData || undefined,
       motivationLetterFileName: motivFileName || undefined,
       motivationLetterFileData: motivFileData || undefined,
+      supportingDocuments: supportingDocuments.length > 0 ? supportingDocuments : undefined,
     });
     setSubmitted(ref);
     setErrorMsg('');
@@ -179,21 +183,25 @@ export const JobApplyPage: React.FC<JobApplyPageProps> = ({
           )}
         </div>
 
-        {/* Form or Closed Notice */}
+        {/* Form or Closed/Archived/Hidden Notice */}
         {selectedJob && selectedStatus.isClosed ? (
           <div className="bg-white rounded-3xl shadow-xl border border-rose-200 p-8 sm:p-12 text-center space-y-4">
             <div className="w-16 h-16 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mx-auto">
               <AlertCircle className="w-8 h-8" />
             </div>
             <h2 className="text-2xl font-black text-slate-900">
-              {selectedStatus.reason === 'deadline_reached'
-                ? 'Application Deadline Reached'
-                : 'Position Closed'}
+              {selectedStatus.isHidden
+                ? 'Position Currently Hidden'
+                : selectedStatus.reason === 'deadline_reached' || selectedStatus.isArchived
+                  ? 'Application Deadline Reached · Archived'
+                  : 'Position Closed'}
             </h2>
             <p className="text-sm text-slate-600 max-w-md mx-auto">
-              {selectedStatus.reason === 'deadline_reached'
-                ? `The application deadline (${selectedJob.deadline}) for "${jobTitle}" has passed. Applications are now closed.`
-                : `"${jobTitle}" is currently closed and no longer accepting applications.`}
+              {selectedStatus.isHidden
+                ? `"${jobTitle}" is currently hidden from public applications.`
+                : selectedStatus.reason === 'deadline_reached' || selectedStatus.isArchived
+                  ? `The application deadline (${normalizeCareerDeadline(selectedJob.deadline) || selectedJob.deadline}) for "${jobTitle}" has passed and this post has been archived.`
+                  : `"${jobTitle}" is currently closed and no longer accepting applications.`}
             </p>
             <button
               type="button"
@@ -205,6 +213,17 @@ export const JobApplyPage: React.FC<JobApplyPageProps> = ({
             </button>
           </div>
         ) : (
+        <>
+        {selectedJob?.deadline && (
+          <div className="mb-6">
+            <CareerCountdownTimer
+              jobId={selectedJob.id}
+              postedDate={selectedJob.postedDate}
+              deadline={selectedJob.deadline}
+              status={selectedStatus.effectiveStatus}
+            />
+          </div>
+        )}
         <form onSubmit={handleSubmit} className="bg-white rounded-3xl shadow-xl border border-slate-100 overflow-hidden">
 
           {/* Section: Personal Info */}
@@ -344,6 +363,14 @@ export const JobApplyPage: React.FC<JobApplyPageProps> = ({
                 </label>
               </div>
             </div>
+
+            <div className="mt-5">
+              <SupportingDocumentsUploader
+                documents={supportingDocuments}
+                onChange={setSupportingDocuments}
+                onError={setErrorMsg}
+              />
+            </div>
           </div>
 
           {/* Section: Cover Letter */}
@@ -386,6 +413,7 @@ export const JobApplyPage: React.FC<JobApplyPageProps> = ({
             </button>
           </div>
         </form>
+        </>
         )}
       </div>
     </div>

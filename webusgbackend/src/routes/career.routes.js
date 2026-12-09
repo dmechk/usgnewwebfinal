@@ -10,14 +10,15 @@ const {
   deleteCareer,
 } = require('../controllers/career.controller');
 const authenticate = require('../middleware/auth');
+const { optionalAuthenticate } = require('../middleware/auth');
 const { requirePermission } = require('../middleware/permission');
 const { PERMISSIONS } = require('../config/roles');
 
 const router = express.Router();
 
-// Public / candidate viewing
-router.get('/', listCareers);
-router.get('/:id', getCareer);
+// Public / candidate viewing (optionalAuthenticate allows admin callers to view hidden/archived postings)
+router.get('/', optionalAuthenticate, listCareers);
+router.get('/:id', optionalAuthenticate, getCareer);
 
 // Protected routes (DAF, ADMIN_IT)
 router.post(

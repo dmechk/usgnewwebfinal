@@ -207,9 +207,9 @@ export const ProductCatalog: React.FC<ProductCatalogProps> = ({
                           calcEl.scrollIntoView({ behavior: 'smooth' });
                         }
                       }}
-                      className="w-full py-2.5 px-4 bg-[#1b3a27] hover:bg-[#132c1c] text-white rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-xs transition-colors cursor-pointer"
+                      className="w-full py-2.5 px-4 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-xs transition-colors cursor-pointer"
                     >
-                      <Calculator className="w-4 h-4 text-emerald-300" />
+                      <Calculator className="w-4 h-4 text-emerald-200" />
                       <span>{currentLang === 'fr' ? 'Calculer ce Prêt' : currentLang === 'rw' ? 'Bara Iyi Nguzanyo' : 'Calculate This Loan'}</span>
                       <ArrowRight className="w-3.5 h-3.5" />
                     </button>

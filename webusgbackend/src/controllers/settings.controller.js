@@ -51,6 +51,7 @@ async function updateSettings(req, res, next) {
       'employmentTypes',
       'qualifications',
       'dropdownOptions',
+      'headerAdverts',
       'themeColor',
       'aiConfig',
     ];
@@ -122,6 +123,7 @@ async function updateSettingsSection(req, res, next) {
       'employmentTypes',
       'qualifications',
       'dropdownOptions',
+      'headerAdverts',
       'themeColor',
       'aiConfig',
     ];

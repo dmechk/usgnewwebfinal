@@ -14,6 +14,7 @@ import {
   ManagerMessage,
   JobPosting,
   JobApplication,
+  SupportingDocumentItem,
   CommunityImpactStory,
   HomeVideoItem,
   HeroContentConfig,
@@ -30,17 +31,22 @@ import {
   DropdownGroupKey,
   DropdownOptionItem,
   DropdownOptionsConfig,
+  HeaderAdvertsConfig,
 } from '../types';
-import { THEME_OPTIONS, INITIAL_PARTNERS, INITIAL_SOCIAL_LINKS, INITIAL_DROPDOWN_OPTIONS } from '../data/saccoData';
+import { THEME_OPTIONS, INITIAL_PARTNERS, INITIAL_SOCIAL_LINKS, INITIAL_DROPDOWN_OPTIONS, INITIAL_HEADER_ADVERTS } from '../data/saccoData';
 import { AdminArchive, archiveItem } from './AdminArchive';
 import { DropdownOptionsManager } from './DropdownOptionsManager';
+import { HeaderAdvertsManager } from './HeaderAdvertsManager';
 import { getDropdownOptionsConfig, mergeDropdownOptions } from '../utils/dropdownOptions';
 import {
   getCareerStatusInfo,
   isCareerClosed,
   isCareerDeadlineReached,
+  normalizeCareerDateStorage,
   normalizeCareerDeadline,
+  toDateTimeLocalInput,
 } from '../utils/careerStatus';
+import { CareerCountdownTimer } from './CareerCountdownTimer';
 import { ImageUploader } from './ImageUploader';
 import { VideoUploader } from './VideoUploader';
 import { InquiriesDashboard } from './InquiriesDashboard';
@@ -125,10 +131,12 @@ import {
   Key,
   Lock,
   ListChecks,
+  Megaphone,
 } from 'lucide-react';
 import { ImigongoRibbon } from './ImigongoPattern';
 import { ApplicantFeedbackModal } from './ApplicantFeedbackModal';
 import { ApplicantDossierModal } from './ApplicantDossierModal';
+import { SupportingDocumentsUploader } from './SupportingDocumentsUploader';
 import { exportApplicantsToExcel, exportApplicantsToPDF, normalizeApplicantStatus } from '../utils/applicantExport';
 import { uploadBestEmployeePhoto } from '../services/bestEmployee.service';
 
@@ -140,7 +148,7 @@ interface AdminConsoleModalProps {
   onPreviewWebsite?: () => void;
   isStandaloneView?: boolean;
   currentLang: Language;
-  initialTab?: 'overview' | 'users' | 'contact' | 'pictures' | 'navigation' | 'leaders' | 'moments' | 'products' | 'announcements' | 'applications' | 'careers' | 'job-applicants' | 'theme' | 'guide' | 'branches' | 'inquiries' | 'messages' | 'impact' | 'home-hero' | 'home-metrics' | 'about' | 'videos' | 'partners' | 'employment-types' | 'qualifications' | 'dropdown-options' | 'archive' | 'ai-assistant' | 'settings';
+  initialTab?: 'overview' | 'users' | 'contact' | 'pictures' | 'navigation' | 'header-adverts' | 'leaders' | 'moments' | 'products' | 'announcements' | 'applications' | 'careers' | 'job-applicants' | 'theme' | 'guide' | 'branches' | 'inquiries' | 'messages' | 'impact' | 'home-hero' | 'home-metrics' | 'about' | 'videos' | 'partners' | 'employment-types' | 'qualifications' | 'dropdown-options' | 'archive' | 'ai-assistant' | 'settings';
   saccoInfo: SaccoContactInfo;
   onUpdateSaccoInfo: (updated: Partial<SaccoContactInfo>) => void;
   navItems: NavItemConfig[];
@@ -237,7 +245,7 @@ interface AdminConsoleModalProps {
   onDeleteManagerMessage: (id: string) => void;
   jobPostings?: JobPosting[];
   jobApplications?: JobApplication[];
-  onAddJobPosting?: (job: Omit<JobPosting, 'id' | 'postedDate'>) => void;
+  onAddJobPosting?: (job: Omit<JobPosting, 'id' | 'postedDate'> & { postedDate?: string }) => void;
   onUpdateJobPosting?: (id: string, updated: Partial<JobPosting>) => void;
   onDeleteJobPosting?: (id: string) => void;
   onAddJobApplication?: (app: Omit<JobApplication, 'id'>) => void;
@@ -255,6 +263,9 @@ interface AdminConsoleModalProps {
   onUpdateSocialLink?: (id: string, updated: Partial<SocialMediaItem>) => void;
   onDeleteSocialLink?: (id: string) => void;
   onResetSocialLinks?: () => void;
+  headerAdverts?: HeaderAdvertsConfig;
+  onUpdateHeaderAdverts?: (next: HeaderAdvertsConfig) => void;
+  onResetHeaderAdverts?: () => void;
   loggedInUser?: {
     name: string;
     email: string;
@@ -383,13 +394,16 @@ export const AdminConsoleModal: React.FC<AdminConsoleModalProps> = ({
   onUpdateSocialLink,
   onDeleteSocialLink,
   onResetSocialLinks,
+  headerAdverts = INITIAL_HEADER_ADVERTS,
+  onUpdateHeaderAdverts,
+  onResetHeaderAdverts,
   onSendContactInquiryFeedback,
 }) => {
   const userRole = (loggedInUser?.role || localStorage.getItem('ubumwe_user_role') || 'ADMIN_IT').toUpperCase();
 
   const ALL_SYSTEM_TABS: string[] = [
     'overview',
-    'users', 'contact', 'pictures', 'navigation', 'home-hero', 'home-metrics', 'about',
+    'users', 'contact', 'pictures', 'navigation', 'header-adverts', 'home-hero', 'home-metrics', 'about',
     'leaders', 'moments', 'products', 'announcements', 'job-applicants',
     'careers', 'applications', 'branches', 'employment-types', 'qualifications', 'dropdown-options',
     'impact', 'videos', 'partners', 'messages', 'inquiries', 'theme', 'guide', 'archive', 'ai-assistant', 'settings'
@@ -440,6 +454,7 @@ export const AdminConsoleModal: React.FC<AdminConsoleModalProps> = ({
     | 'contact'
     | 'pictures'
     | 'navigation'
+    | 'header-adverts'
     | 'leaders'
     | 'moments'
     | 'products'
@@ -1329,7 +1344,7 @@ export const AdminConsoleModal: React.FC<AdminConsoleModalProps> = ({
   });
 
   // CAREERS FORM & APPLICATIONS STATE
-  const [careerSubTab, setCareerSubTab] = useState<'vacancies' | 'applicants'>('vacancies');
+  const [careerSubTab, setCareerSubTab] = useState<'vacancies' | 'archived' | 'applicants'>('vacancies');
   const [isJobModalOpen, setIsJobModalOpen] = useState(false);
   const [editingJobId, setEditingJobId] = useState<string | null>(null);
   const [jobTitleEn, setJobTitleEn] = useState('');
@@ -1339,8 +1354,11 @@ export const AdminConsoleModal: React.FC<AdminConsoleModalProps> = ({
   const [jobLoc, setJobLoc] = useState('Gakenke Headquarters & Field Outposts');
   const [jobType, setJobType] = useState<JobPosting['employmentType']>('full_time');
   const [jobSalary, setJobSalary] = useState('Competitive SACCO Scale');
-  const [jobDeadline, setJobDeadline] = useState('2026-11-30');
-  const [jobStatus, setJobStatus] = useState<'open' | 'closed'>('open');
+  const [jobPostedDate, setJobPostedDate] = useState(() => toDateTimeLocalInput(new Date().toISOString()));
+  const [jobDeadline, setJobDeadline] = useState(() =>
+    toDateTimeLocalInput(new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString())
+  );
+  const [jobStatus, setJobStatus] = useState<'open' | 'closed' | 'hidden' | 'archived'>('open');
   const [jobDescEn, setJobDescEn] = useState('');
   const [jobDescRw, setJobDescRw] = useState('');
   const [jobReqsEn, setJobReqsEn] = useState('');
@@ -1377,6 +1395,7 @@ export const AdminConsoleModal: React.FC<AdminConsoleModalProps> = ({
   });
   const [newApplicantMotivationFileName, setNewApplicantMotivationFileName] = useState('');
   const [newApplicantMotivationFileData, setNewApplicantMotivationFileData] = useState('');
+  const [newApplicantSupportingDocs, setNewApplicantSupportingDocs] = useState<SupportingDocumentItem[]>([]);
 
   const handleOpenEditComment = (app: JobApplication) => {
     setEditingCommentAppId(app.id);
@@ -1425,12 +1444,14 @@ export const AdminConsoleModal: React.FC<AdminConsoleModalProps> = ({
         verified: true,
         motivationLetterFileName: newApplicantMotivationFileName || undefined,
         motivationLetterFileData: newApplicantMotivationFileData || undefined,
+        supportingDocuments: newApplicantSupportingDocs.length > 0 ? newApplicantSupportingDocs : undefined,
       });
     }
 
     setIsAddApplicantOpen(false);
     setNewApplicantMotivationFileName('');
     setNewApplicantMotivationFileData('');
+    setNewApplicantSupportingDocs([]);
     setNewApplicant({
       jobId: '',
       jobTitle: '',
@@ -1563,7 +1584,8 @@ export const AdminConsoleModal: React.FC<AdminConsoleModalProps> = ({
     setJobLoc('Gakenke Headquarters & Field Outposts');
     setJobType('full_time');
     setJobSalary('Competitive SACCO Scale');
-    setJobDeadline('2026-11-30');
+    setJobPostedDate(toDateTimeLocalInput(new Date().toISOString()));
+    setJobDeadline(toDateTimeLocalInput(new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString()));
     setJobStatus('open');
     setJobDescEn('');
     setJobDescRw('');
@@ -1583,8 +1605,10 @@ export const AdminConsoleModal: React.FC<AdminConsoleModalProps> = ({
     setJobLoc(job.location);
     setJobType(job.employmentType);
     setJobSalary(job.salaryRange || '');
-    setJobDeadline(normalizeCareerDeadline(job.deadline) || job.deadline);
-    setJobStatus(isCareerClosed(job) ? 'closed' : job.status);
+    setJobPostedDate(toDateTimeLocalInput(job.postedDate || new Date().toISOString(), '00:00'));
+    setJobDeadline(toDateTimeLocalInput(job.deadline, '23:59'));
+    const statusInfo = getCareerStatusInfo(job);
+    setJobStatus(statusInfo.effectiveStatus);
     setJobDescEn(job.descriptionEn);
     setJobDescRw(job.descriptionRw);
     setJobReqsEn(job.requirementsEn.join('\n'));
@@ -1602,6 +1626,16 @@ export const AdminConsoleModal: React.FC<AdminConsoleModalProps> = ({
     const reqsRwArray = jobReqsRw.split('\n').map((s) => s.trim()).filter(Boolean);
     const respEnArray = jobRespEn.split('\n').map((s) => s.trim()).filter(Boolean);
     const respRwArray = jobRespRw.split('\n').map((s) => s.trim()).filter(Boolean);
+    const normalizedDeadline = normalizeCareerDateStorage(jobDeadline) || jobDeadline;
+    const normalizedPosted = normalizeCareerDateStorage(jobPostedDate) || new Date().toISOString();
+    const effectiveSaveStatus: JobPosting['status'] =
+      jobStatus === 'hidden'
+        ? 'hidden'
+        : isCareerDeadlineReached(normalizedDeadline)
+          ? 'archived'
+          : jobStatus === 'archived'
+            ? 'open'
+            : jobStatus;
 
     if (editingJobId && onUpdateJobPosting) {
       onUpdateJobPosting(editingJobId, {
@@ -1612,8 +1646,9 @@ export const AdminConsoleModal: React.FC<AdminConsoleModalProps> = ({
         location: jobLoc,
         employmentType: jobType,
         salaryRange: jobSalary,
-        deadline: jobDeadline,
-        status: isCareerDeadlineReached(jobDeadline) ? 'closed' : jobStatus,
+        postedDate: normalizedPosted,
+        deadline: normalizedDeadline,
+        status: effectiveSaveStatus,
         descriptionEn: jobDescEn,
         descriptionRw: jobDescRw || jobDescEn,
         requirementsEn: reqsEnArray,
@@ -1630,8 +1665,9 @@ export const AdminConsoleModal: React.FC<AdminConsoleModalProps> = ({
         location: jobLoc,
         employmentType: jobType,
         salaryRange: jobSalary,
-        deadline: jobDeadline,
-        status: isCareerDeadlineReached(jobDeadline) ? 'closed' : jobStatus,
+        postedDate: normalizedPosted,
+        deadline: normalizedDeadline,
+        status: effectiveSaveStatus,
         descriptionEn: jobDescEn,
         descriptionRw: jobDescRw || jobDescEn,
         requirementsEn: reqsEnArray,
@@ -2048,6 +2084,12 @@ export const AdminConsoleModal: React.FC<AdminConsoleModalProps> = ({
                             <span className="truncate max-w-[120px]">{app.motivationLetterFileName}</span>
                           </div>
                         )}
+                        {app.supportingDocuments && app.supportingDocuments.length > 0 && (
+                          <div className="text-[11px] text-emerald-700 font-bold mt-0.5 flex items-center gap-1" title="Additional supporting documents attached">
+                            <FileText className="w-3 h-3 text-emerald-600" />
+                            <span>+{app.supportingDocuments.length} Supporting Doc{app.supportingDocuments.length > 1 ? 's' : ''}</span>
+                          </div>
+                        )}
                         {/* Inline qualification edit */}
                         <button
                           type="button"
@@ -2392,7 +2434,7 @@ export const AdminConsoleModal: React.FC<AdminConsoleModalProps> = ({
                   title: 'Executive & Overview',
                   items: [
                     { id: 'overview', label: 'Executive Overview', icon: <TrendingUp className="w-4 h-4 text-emerald-400" /> },
-                    { id: 'archive', label: 'System Archive & Backup', icon: <Archive className="w-4 h-4 text-indigo-400" /> },
+                    { id: 'archive', label: 'System Archive & Backup', icon: <Archive className="w-4 h-4 text-emerald-400" /> },
                   ],
                 },
                 {
@@ -2446,9 +2488,10 @@ export const AdminConsoleModal: React.FC<AdminConsoleModalProps> = ({
                   items: [
                     { id: 'pictures', label: 'System Pictures & Logos', icon: <ImageIcon className="w-4 h-4 text-blue-400" /> },
                     { id: 'navigation', label: 'Navigation Menus', icon: <Compass className="w-4 h-4 text-emerald-400" /> },
+                    { id: 'header-adverts', label: `Header Marquee Adverts (${headerAdverts?.items?.length || 0})`, icon: <Megaphone className="w-4 h-4 text-emerald-400" /> },
                     { id: 'dropdown-options', label: 'Dropdown Menus (CRUD)', icon: <ListChecks className="w-4 h-4 text-cyan-400" /> },
                     { id: 'theme', label: 'Theme & Brand Palette', icon: <Palette className="w-4 h-4 text-amber-400" /> },
-                    { id: 'archive', label: 'Data Backup & Restore', icon: <Archive className="w-4 h-4 text-violet-400" /> },
+                    { id: 'archive', label: 'Data Backup & Restore', icon: <Archive className="w-4 h-4 text-emerald-400" /> },
                     { id: 'guide', label: 'Operational User Guide', icon: <BookOpen className="w-4 h-4 text-teal-400" /> },
                     { id: 'settings', label: 'Admin Settings & Logout', icon: <Settings className="w-4 h-4 text-emerald-400" /> },
                   ],
@@ -5401,8 +5444,8 @@ export const AdminConsoleModal: React.FC<AdminConsoleModalProps> = ({
                   </div>
                 </div>
 
-                {/* Sub-tabs: Vacancies vs Applications */}
-                <div className="flex items-center gap-2 border-b border-slate-200 pb-2">
+                {/* Sub-tabs: Vacancies vs Archived/Expired vs Applications */}
+                <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-2">
                   <button
                     type="button"
                     onClick={() => setCareerSubTab('vacancies')}
@@ -5412,7 +5455,22 @@ export const AdminConsoleModal: React.FC<AdminConsoleModalProps> = ({
                       }`}
                   >
                     <Briefcase className="w-3.5 h-3.5" />
-                    <span>Job Vacancies ({jobPostings.length})</span>
+                    <span>
+                      Active &amp; Hidden ({jobPostings.filter((j) => getCareerStatusInfo(j).effectiveStatus !== 'archived').length})
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCareerSubTab('archived')}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${careerSubTab === 'archived'
+                        ? 'bg-slate-800 text-white shadow-xs'
+                        : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                      }`}
+                  >
+                    <Archive className="w-3.5 h-3.5" />
+                    <span>
+                      Archive / Expired ({jobPostings.filter((j) => getCareerStatusInfo(j).effectiveStatus === 'archived').length})
+                    </span>
                   </button>
                   <button
                     type="button"
@@ -5428,7 +5486,7 @@ export const AdminConsoleModal: React.FC<AdminConsoleModalProps> = ({
                 </div>
 
                 {/* SUBTAB 1: VACANCIES LIST */}
-                {careerSubTab === 'vacancies' && (
+                {(careerSubTab === 'vacancies' || careerSubTab === 'archived') && (
                   <div className="space-y-4">
                     {/* Vacancy Add/Edit Modal */}
                     {isJobModalOpen && (
@@ -5536,22 +5594,36 @@ export const AdminConsoleModal: React.FC<AdminConsoleModalProps> = ({
                           </div>
 
                           <div>
-                            <label className="block font-bold text-slate-700 mb-1">Deadline</label>
+                            <label className="block font-bold text-slate-700 mb-1">Posted On (Date &amp; Time)</label>
                             <input
-                              type="date"
+                              type="datetime-local"
+                              value={jobPostedDate}
+                              onChange={(e) => setJobPostedDate(e.target.value)}
+                              className="w-full px-3 py-1.5 bg-white border border-slate-300 rounded-lg"
+                            />
+                          </div>
+
+                          <div>
+                            <label className="block font-bold text-slate-700 mb-1">Deadline (Date &amp; Time)</label>
+                            <input
+                              type="datetime-local"
                               value={jobDeadline}
                               onChange={(e) => {
                                 const nextDate = e.target.value;
                                 setJobDeadline(nextDate);
                                 if (isCareerDeadlineReached(nextDate)) {
-                                  setJobStatus('closed');
+                                  if (jobStatus !== 'hidden') {
+                                    setJobStatus('archived');
+                                  }
+                                } else if (jobStatus === 'archived' || jobStatus === 'closed') {
+                                  setJobStatus('open');
                                 }
                               }}
                               className="w-full px-3 py-1.5 bg-white border border-slate-300 rounded-lg"
                             />
                             {isCareerDeadlineReached(jobDeadline) && (
                               <span className="text-[10px] font-semibold text-rose-600 block mt-0.5">
-                                Deadline reached — status will stay Closed until a future date is chosen.
+                                Deadline reached — posting will be Archived and removed from public view until a future date is chosen.
                               </span>
                             )}
                           </div>
@@ -5574,7 +5646,9 @@ export const AdminConsoleModal: React.FC<AdminConsoleModalProps> = ({
                               className="w-full px-3 py-1.5 bg-white border border-slate-300 rounded-lg"
                             >
                               <option value="open">Open (Accepting Applications)</option>
-                              <option value="closed">Closed</option>
+                              <option value="closed">Closed (Visible Notice Only)</option>
+                              <option value="hidden">Hidden (Admin Only)</option>
+                              <option value="archived">Archived / Expired</option>
                             </select>
                           </div>
                         </div>
@@ -5632,28 +5706,48 @@ export const AdminConsoleModal: React.FC<AdminConsoleModalProps> = ({
 
                     {/* Vacancies Grid */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      {jobPostings.map((job) => {
+                      {jobPostings
+                        .filter((job) => {
+                          const eff = getCareerStatusInfo(job).effectiveStatus;
+                          return careerSubTab === 'archived' ? eff === 'archived' : eff !== 'archived';
+                        })
+                        .map((job) => {
                         const statusInfo = getCareerStatusInfo(job);
                         return (
                         <div
                           key={job.id}
-                          className="p-4 bg-white border border-slate-200 rounded-2xl space-y-2 relative group hover:border-emerald-300 transition-all shadow-xs"
+                          className={`p-4 border rounded-2xl space-y-2.5 relative group transition-all shadow-xs ${
+                            statusInfo.effectiveStatus === 'hidden'
+                              ? 'bg-amber-50/40 border-amber-200 hover:border-amber-300'
+                              : statusInfo.effectiveStatus === 'archived'
+                                ? 'bg-slate-50 border-slate-200 hover:border-slate-300'
+                                : 'bg-white border-slate-200 hover:border-emerald-300'
+                          }`}
                         >
-                          <div className="flex items-center justify-between">
-                            <span className="text-[11px] font-bold text-emerald-800 uppercase tracking-wider">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-bold text-emerald-800 uppercase tracking-wider truncate">
                               {job.departmentEn}
                             </span>
                             <span
-                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${!statusInfo.isClosed
-                                  ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
-                                  : 'bg-rose-100 text-rose-700 border border-rose-200'
-                                }`}
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 border ${
+                                statusInfo.effectiveStatus === 'open'
+                                  ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
+                                  : statusInfo.effectiveStatus === 'hidden'
+                                    ? 'bg-amber-100 text-amber-800 border-amber-200'
+                                    : statusInfo.effectiveStatus === 'archived'
+                                      ? 'bg-slate-200 text-slate-700 border-slate-300'
+                                      : 'bg-rose-100 text-rose-700 border-rose-200'
+                              }`}
                             >
-                              {statusInfo.reason === 'deadline_reached'
-                                ? 'Closed (Deadline Reached)'
-                                : statusInfo.isClosed
-                                  ? 'Closed'
-                                  : 'Open'}
+                              {statusInfo.effectiveStatus === 'open'
+                                ? 'Open'
+                                : statusInfo.effectiveStatus === 'hidden'
+                                  ? 'Hidden (Admin Only)'
+                                  : statusInfo.effectiveStatus === 'archived'
+                                    ? statusInfo.isExpired
+                                      ? 'Archived (Expired)'
+                                      : 'Archived'
+                                    : 'Closed'}
                             </span>
                           </div>
 
@@ -5664,13 +5758,26 @@ export const AdminConsoleModal: React.FC<AdminConsoleModalProps> = ({
                             {job.descriptionEn}
                           </p>
 
+                          <CareerCountdownTimer
+                            jobId={job.id}
+                            postedDate={job.postedDate}
+                            deadline={job.deadline}
+                            status={job.status}
+                            compact
+                            onExpire={() => {
+                              if (onUpdateJobPosting && job.status !== 'hidden' && job.status !== 'archived') {
+                                onUpdateJobPosting(job.id, { status: 'archived' });
+                              }
+                            }}
+                          />
+
                           <div className="text-[11px] text-slate-500 pt-2 border-t border-slate-100 flex flex-wrap justify-between items-center gap-2">
+                            <span>Posted: <strong>{normalizeCareerDeadline(job.postedDate) || job.postedDate}</strong></span>
                             <span>Deadline: <strong className={statusInfo.isExpired ? 'text-rose-600' : ''}>{normalizeCareerDeadline(job.deadline) || job.deadline}</strong></span>
-                            <span>{job.location}</span>
                           </div>
 
                           {/* Admin Action Buttons */}
-                          <div className="flex items-center justify-end gap-1.5 pt-2">
+                          <div className="flex flex-wrap items-center justify-end gap-1.5 pt-2">
                             <button
                               type="button"
                               onClick={() => handleOpenEditJob(job)}
@@ -5683,18 +5790,36 @@ export const AdminConsoleModal: React.FC<AdminConsoleModalProps> = ({
                               type="button"
                               onClick={() => {
                                 if (!onUpdateJobPosting) return;
-                                if (statusInfo.isClosed && statusInfo.isExpired) {
-                                  alert(`Deadline (${normalizeCareerDeadline(job.deadline) || job.deadline}) has passed. Click Edit and pick a future deadline date to reopen this vacancy.`);
+                                const nextStatus =
+                                  statusInfo.effectiveStatus === 'hidden'
+                                    ? statusInfo.isExpired
+                                      ? 'archived'
+                                      : 'open'
+                                    : 'hidden';
+                                onUpdateJobPosting(job.id, { status: nextStatus });
+                              }}
+                              className="px-2.5 py-1 bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 rounded-lg text-xs font-bold flex items-center gap-1 cursor-pointer"
+                              title={statusInfo.effectiveStatus === 'hidden' ? 'Make visible again' : 'Hide from public view'}
+                            >
+                              {statusInfo.effectiveStatus === 'hidden' ? <Eye className="w-3 h-3" /> : <EyeOff className="w-3 h-3" />}
+                              <span>{statusInfo.effectiveStatus === 'hidden' ? 'Unhide' : 'Hide'}</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (!onUpdateJobPosting) return;
+                                if ((statusInfo.isClosed || statusInfo.effectiveStatus === 'archived') && statusInfo.isExpired) {
+                                  alert(`Deadline (${normalizeCareerDeadline(job.deadline) || job.deadline}) has passed. Click Edit and pick a future deadline date/time to reopen this vacancy.`);
                                   handleOpenEditJob(job);
                                   return;
                                 }
                                 onUpdateJobPosting(job.id, {
-                                  status: statusInfo.isClosed ? 'open' : 'closed',
+                                  status: statusInfo.effectiveStatus === 'open' ? 'closed' : 'open',
                                 });
                               }}
                               className="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-bold cursor-pointer"
                             >
-                              {statusInfo.isClosed ? 'Open' : 'Close'}
+                              {statusInfo.effectiveStatus === 'open' ? 'Close' : 'Open'}
                             </button>
                             <button
                               type="button"
@@ -5708,6 +5833,16 @@ export const AdminConsoleModal: React.FC<AdminConsoleModalProps> = ({
                         </div>
                         );
                       })}
+                      {jobPostings.filter((job) => {
+                        const eff = getCareerStatusInfo(job).effectiveStatus;
+                        return careerSubTab === 'archived' ? eff === 'archived' : eff !== 'archived';
+                      }).length === 0 && (
+                        <div className="sm:col-span-2 p-8 text-center bg-slate-50 border border-dashed border-slate-300 rounded-2xl text-xs text-slate-500">
+                          {careerSubTab === 'archived'
+                            ? 'No archived or expired job vacancies yet. Jobs automatically move here once their deadline is reached.'
+                            : 'No active or hidden job vacancies in this view.'}
+                        </div>
+                      )}
                     </div>
                   </div>
                 )}
@@ -7722,6 +7857,15 @@ export const AdminConsoleModal: React.FC<AdminConsoleModalProps> = ({
               />
             )}
 
+            {/* TAB: HEADER MARQUEE ADVERTS */}
+            {activeTab === 'header-adverts' && onUpdateHeaderAdverts && (
+              <HeaderAdvertsManager
+                config={headerAdverts}
+                onUpdateConfig={onUpdateHeaderAdverts}
+                onResetDefault={onResetHeaderAdverts}
+              />
+            )}
+
             {/* TAB: THEME COLOR */}
             {activeTab === 'theme' && (
               <div className="space-y-4 animate-in fade-in">
@@ -7890,6 +8034,9 @@ export const AdminConsoleModal: React.FC<AdminConsoleModalProps> = ({
             {/* TAB: ARCHIVE & BACKUP */}
             {activeTab === 'archive' && (
               <AdminArchive
+                jobPostings={jobPostings}
+                onUpdateJobPosting={onUpdateJobPosting}
+                onDeleteJobPosting={onDeleteJobPosting}
                 onRestore={(collection, data) => {
                   const item = data as any;
                   switch (collection) {
@@ -8306,6 +8453,14 @@ export const AdminConsoleModal: React.FC<AdminConsoleModalProps> = ({
                       )}
                     </div>
                   </div>
+                </div>
+
+                <div>
+                  <SupportingDocumentsUploader
+                    documents={newApplicantSupportingDocs}
+                    onChange={setNewApplicantSupportingDocs}
+                    compact
+                  />
                 </div>
               </div>
 

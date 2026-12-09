@@ -123,6 +123,12 @@ const siteSettingsSchema = new mongoose.Schema(
       default: {},
     },
 
+    // Header marquee adverts banner (CRUD + visibility toggle by Admin)
+    headerAdverts: {
+      type: mongoose.Schema.Types.Mixed,
+      default: {},
+    },
+
     // Active theme color
     themeColor: {
       type: String,

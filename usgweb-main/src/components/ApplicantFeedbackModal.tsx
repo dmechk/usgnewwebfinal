@@ -21,6 +21,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { ImigongoRibbon } from './ImigongoPattern';
+import { SupportingDocumentsList } from './SupportingDocumentsUploader';
 
 interface ApplicantFeedbackModalProps {
   isOpen: boolean;
@@ -278,6 +279,29 @@ export const ApplicantFeedbackModal: React.FC<ApplicantFeedbackModalProps> = ({
                       Download
                     </a>
                   )}
+                </div>
+              )}
+              {applicant.motivationLetterFileName && (
+                <div className="flex items-center gap-2">
+                  <span className="text-slate-500">Motivation Letter:</span>
+                  <span className="font-semibold text-emerald-800">{applicant.motivationLetterFileName}</span>
+                  {applicant.motivationLetterFileData && (
+                    <a
+                      href={applicant.motivationLetterFileData}
+                      download={applicant.motivationLetterFileName}
+                      className="px-2 py-0.5 bg-emerald-100 hover:bg-emerald-200 text-emerald-800 rounded font-bold text-[11px]"
+                    >
+                      Download
+                    </a>
+                  )}
+                </div>
+              )}
+              {applicant.supportingDocuments && applicant.supportingDocuments.length > 0 && (
+                <div className="pt-1 space-y-1">
+                  <span className="text-slate-500 block text-[11px] font-semibold">
+                    Supporting Documents ({applicant.supportingDocuments.length}):
+                  </span>
+                  <SupportingDocumentsList documents={applicant.supportingDocuments} compact />
                 </div>
               )}
             </div>

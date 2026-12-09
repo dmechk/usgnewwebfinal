@@ -123,8 +123,22 @@ function currentUser(req, res) {
   });
 }
 
+async function optionalAuthenticate(req, res, next) {
+  const token = extractBearerToken(req.headers.authorization);
+  if (!token) {
+    return next();
+  }
+  return authenticate(req, res, (err) => {
+    if (err) {
+      req.user = undefined;
+    }
+    return next();
+  });
+}
+
 module.exports = authenticate;
 module.exports.authenticate = authenticate;
+module.exports.optionalAuthenticate = optionalAuthenticate;
 module.exports.requireRole = requireRole;
 module.exports.requirePasswordChanged = requirePasswordChanged;
 module.exports.currentUser = currentUser;

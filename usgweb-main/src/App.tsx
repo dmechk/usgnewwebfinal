@@ -40,10 +40,12 @@ import {
   DropdownGroupKey,
   DropdownOptionItem,
   DropdownOptionsConfig,
+  HeaderAdvertsConfig,
 } from './types';
 import {
   SACCO_INFO,
   INITIAL_NAV_ITEMS,
+  INITIAL_HEADER_ADVERTS,
   INITIAL_SYSTEM_IMAGES,
   SACCO_PRODUCTS,
   INITIAL_LEADERS,
@@ -75,6 +77,8 @@ import {
   isCareerClosed,
   isCareerDeadlineReached,
   normalizeCareerDeadline,
+  normalizeCareerDateStorage,
+  getCareerStatusInfo,
 } from './utils/careerStatus';
 import { BRANCHES_DATA } from './data/saccoData';
 import { Header } from './components/Header';
@@ -651,17 +655,26 @@ export default function App() {
 
 
 
-  // Dynamic Job Postings (Careers) — automatically closes expired vacancies
+  // Dynamic Job Postings (Careers) — automatically archives expired vacancies while preserving hidden state
   const [jobPostings, setJobPostings] = useState<JobPosting[]>(() => {
     try {
       const saved = localStorage.getItem('ubumwe_job_postings');
       const list: JobPosting[] = saved ? JSON.parse(saved) : INITIAL_JOB_POSTINGS;
       return list.map((j) => {
-        const cleanDeadline = normalizeCareerDeadline(j.deadline) || j.deadline;
+        const cleanDeadline = normalizeCareerDateStorage(j.deadline) || j.deadline;
+        const cleanPosted = normalizeCareerDateStorage(j.postedDate) || j.postedDate;
+        const expired = isCareerDeadlineReached(cleanDeadline);
+        const resolvedStatus: JobPosting['status'] =
+          j.status === 'hidden'
+            ? 'hidden'
+            : expired
+              ? 'archived'
+              : j.status;
         return {
           ...j,
           deadline: cleanDeadline,
-          status: isCareerDeadlineReached(cleanDeadline) ? 'closed' : j.status,
+          postedDate: cleanPosted,
+          status: resolvedStatus,
         };
       });
     } catch {
@@ -756,6 +769,22 @@ export default function App() {
       return INITIAL_PARTNERS;
     } catch {
       return INITIAL_PARTNERS;
+    }
+  });
+
+  // Dynamic Header Marquee Adverts (CRUD + Visibility Toggle)
+  const [headerAdverts, setHeaderAdverts] = useState<HeaderAdvertsConfig>(() => {
+    try {
+      const saved = localStorage.getItem('ubumwe_header_adverts');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed && Array.isArray(parsed.items)) {
+          return parsed;
+        }
+      }
+      return INITIAL_HEADER_ADVERTS;
+    } catch {
+      return INITIAL_HEADER_ADVERTS;
     }
   });
 
@@ -962,6 +991,11 @@ export default function App() {
   }, [socialLinks, saveSectionToBackend]);
 
   useEffect(() => {
+    if (!isMounted.current) return;
+    saveSectionToBackend('headerAdverts', headerAdverts, 'ubumwe_header_adverts');
+  }, [headerAdverts, saveSectionToBackend]);
+
+  useEffect(() => {
     try {
       localStorage.setItem('ubumwe_theme_color', currentTheme);
       document.documentElement.setAttribute('data-theme', currentTheme);
@@ -1033,7 +1067,7 @@ export default function App() {
 
   const fetchCareersFromBackend = useCallback(async () => {
     try {
-      const res = await careersApi.list({ isPublished: true, limit: 50 });
+      const res = await careersApi.list({ limit: 50 });
       if (res?.data?.careers?.length > 0) {
         const mapped: JobPosting[] = res.data.careers.map((career) => {
           const reqs = Array.isArray(career.requirements)
@@ -1041,11 +1075,19 @@ export default function App() {
             : typeof career.requirements === 'string'
               ? (career.requirements as string).split('\n').filter(Boolean)
               : [];
-          const cleanDeadline = normalizeCareerDeadline(career.deadline) || '2026-12-31';
-          const effectiveClosed =
-            career.status === 'closed' ||
-            career.isPublished === false ||
-            isCareerDeadlineReached(cleanDeadline);
+          const cleanDeadline = normalizeCareerDateStorage(career.deadline) || '2026-12-31';
+          const cleanPosted =
+            normalizeCareerDateStorage(career.publishedAt || career.createdAt) ||
+            `${new Date().getFullYear()}-01-01`;
+          const expired = isCareerDeadlineReached(cleanDeadline);
+          let resolvedStatus: JobPosting['status'] = 'open';
+          if (career.status === 'hidden') {
+            resolvedStatus = 'hidden';
+          } else if (career.status === 'archived' || expired) {
+            resolvedStatus = 'archived';
+          } else if (career.status === 'closed' || career.isPublished === false) {
+            resolvedStatus = 'closed';
+          }
           return {
             id: career.id,
             titleEn: career.title,
@@ -1054,7 +1096,7 @@ export default function App() {
             departmentRw: career.department || 'Imirimo Rusange',
             location: career.location || 'Gakenke District',
             employmentType: career.employmentType || 'full_time',
-            status: effectiveClosed ? 'closed' : 'open',
+            status: resolvedStatus,
             descriptionEn: career.description || '',
             descriptionRw: career.description || '',
             requirementsEn: reqs,
@@ -1062,7 +1104,7 @@ export default function App() {
             responsibilitiesEn: [],
             responsibilitiesRw: [],
             deadline: cleanDeadline,
-            postedDate: career.publishedAt ? new Date(career.publishedAt).toISOString().split('T')[0] : '2026-01-01',
+            postedDate: cleanPosted,
           };
         });
         setJobPostings(mapped);
@@ -1103,9 +1145,10 @@ export default function App() {
           yearsExperience: a.yearsExperience || 0,
           coverLetter: a.coverLetter || '',
           cvFileName: a.cvFileName,
-          cvFileData: a.cvFileData,
+          cvFileData: a.cvFileData || a.resumeUrl || undefined,
           motivationLetterFileName: a.motivationLetterFileName,
-          motivationLetterFileData: a.motivationLetterFileData,
+          motivationLetterFileData: a.motivationLetterFileData || a.motivationLetterUrl || undefined,
+          supportingDocuments: Array.isArray(a.supportingDocuments) ? a.supportingDocuments : [],
           appliedDate: a.appliedDate
             ? new Date(a.appliedDate).toISOString().split('T')[0]
             : new Date(a.createdAt || Date.now()).toISOString().split('T')[0],
@@ -1164,7 +1207,11 @@ export default function App() {
 
       // Only override state if backend has non-empty data for that field
       if (s.saccoInfo && Object.keys(s.saccoInfo).length > 0) {
-        setSaccoInfo((prev) => ({ ...prev, ...s.saccoInfo }));
+        const nextSaccoInfo = { ...s.saccoInfo };
+        if (nextSaccoInfo.yearFounded === 2026) {
+          nextSaccoInfo.yearFounded = 2011;
+        }
+        setSaccoInfo((prev) => ({ ...prev, ...nextSaccoInfo }));
       }
       if (Array.isArray(s.navItems) && s.navItems.length > 0) {
         setNavItems(s.navItems);
@@ -1215,6 +1262,12 @@ export default function App() {
         const mergedDropdowns = mergeDropdownOptions(s.dropdownOptions);
         setDropdownOptions(mergedDropdowns);
         saveDropdownOptionsLocal(mergedDropdowns);
+      }
+      if (s.headerAdverts && Array.isArray(s.headerAdverts.items)) {
+        setHeaderAdverts(s.headerAdverts);
+        try {
+          localStorage.setItem('ubumwe_header_adverts', JSON.stringify(s.headerAdverts));
+        } catch { /* quota */ }
       }
       if (s.themeColor) {
         setCurrentTheme(s.themeColor as any);
@@ -2069,16 +2122,22 @@ export default function App() {
   const aboutManagerMessage = managerMessages.find((m) => m.active && m.showOnAbout);
 
   // Careers & Job Vacancies Handlers (Persisted to MongoDB)
-  const handleAddJobPosting = (newJob: Omit<JobPosting, 'id' | 'postedDate'>) => {
+  const handleAddJobPosting = (newJob: Omit<JobPosting, 'id' | 'postedDate'> & { postedDate?: string }) => {
     const tempId = `job-${Date.now()}`;
-    const resolvedStatus: 'open' | 'closed' = isCareerDeadlineReached(newJob.deadline)
-      ? 'closed'
-      : newJob.status;
+    const expired = isCareerDeadlineReached(newJob.deadline);
+    const resolvedStatus: JobPosting['status'] =
+      newJob.status === 'hidden'
+        ? 'hidden'
+        : expired
+          ? 'archived'
+          : newJob.status;
+    const resolvedPosted =
+      normalizeCareerDateStorage(newJob.postedDate) || new Date().toISOString();
     const jobWithId: JobPosting = {
       ...newJob,
       status: resolvedStatus,
       id: tempId,
-      postedDate: new Date().toISOString().split('T')[0],
+      postedDate: resolvedPosted,
     };
     setJobPostings((prev) => [jobWithId, ...prev]);
 
@@ -2092,6 +2151,7 @@ export default function App() {
         requirements: newJob.requirementsEn || [],
         deadline: newJob.deadline,
         status: resolvedStatus,
+        publishedAt: resolvedPosted,
         isPublished: true,
       })
       .then((res) => {
@@ -2107,16 +2167,32 @@ export default function App() {
   };
 
   const handleUpdateJobPosting = (id: string, updated: Partial<JobPosting>) => {
+    let computedNextStatus: JobPosting['status'] | undefined = updated.status;
+
     setJobPostings((prev) =>
       prev.map((j) => {
         if (j.id !== id) return j;
         const merged = { ...j, ...updated };
-        const effectiveStatus: 'open' | 'closed' = isCareerDeadlineReached(merged.deadline)
-          ? 'closed'
-          : merged.status;
-        return { ...merged, status: effectiveStatus };
+        const expired = isCareerDeadlineReached(merged.deadline);
+        let resolvedStatus: JobPosting['status'] = merged.status;
+
+        if (updated.status === 'hidden') {
+          resolvedStatus = 'hidden';
+        } else if (updated.status === 'archived' || (expired && merged.status !== 'hidden')) {
+          resolvedStatus = 'archived';
+        } else if (
+          updated.deadline !== undefined &&
+          !expired &&
+          j.status === 'archived' &&
+          updated.status === undefined
+        ) {
+          resolvedStatus = 'open';
+        }
+        computedNextStatus = resolvedStatus;
+        return { ...merged, status: resolvedStatus };
       })
     );
+
     if (id && id.length === 24) {
       careersApi
         .update(id, {
@@ -2127,10 +2203,8 @@ export default function App() {
           description: updated.descriptionEn || updated.descriptionRw,
           requirements: updated.requirementsEn,
           deadline: updated.deadline,
-          status:
-            updated.deadline !== undefined && isCareerDeadlineReached(updated.deadline)
-              ? 'closed'
-              : updated.status,
+          publishedAt: updated.postedDate,
+          status: computedNextStatus ?? updated.status,
           isPublished: true,
         })
         .catch((err) => {
@@ -2138,6 +2212,33 @@ export default function App() {
         });
     }
   };
+
+  // Auto-archive any open/closed vacancies the moment their deadline expires
+  useEffect(() => {
+    const syncExpiredJobs = () => {
+      const toArchiveIds: string[] = [];
+      setJobPostings((prev) => {
+        let changed = false;
+        const next = prev.map((j) => {
+          if (j.status !== 'hidden' && j.status !== 'archived' && isCareerDeadlineReached(j.deadline)) {
+            changed = true;
+            toArchiveIds.push(j.id);
+            return { ...j, status: 'archived' as const };
+          }
+          return j;
+        });
+        return changed ? next : prev;
+      });
+      toArchiveIds.forEach((id) => {
+        if (id && id.length === 24) {
+          careersApi.update(id, { status: 'archived' }).catch(() => { /* ignore */ });
+        }
+      });
+    };
+    syncExpiredJobs();
+    const interval = window.setInterval(syncExpiredJobs, 15000);
+    return () => window.clearInterval(interval);
+  }, []);
 
   const handleDeleteJobPosting = (id: string) => {
     setJobPostings((prev) => prev.filter((j) => j.id !== id));
@@ -2180,6 +2281,7 @@ export default function App() {
         cvFileData: app.cvFileData,
         motivationLetterFileName: app.motivationLetterFileName,
         motivationLetterFileData: app.motivationLetterFileData,
+        supportingDocuments: app.supportingDocuments,
       })
       .then((res) => {
         if (res?.data?.applicant?.id) {
@@ -2209,12 +2311,18 @@ export default function App() {
         console.warn('[Backend] Applicant status persist failed:', err?.message || err);
       });
     }
-    // Persist notes/comment to backend
-    if (updated.notes !== undefined || updated.comment !== undefined || updated.rating !== undefined) {
+    // Persist notes/comment/documents to backend
+    if (
+      updated.notes !== undefined ||
+      updated.comment !== undefined ||
+      updated.rating !== undefined ||
+      updated.supportingDocuments !== undefined
+    ) {
       applicantsApi
         .update(id, {
           notes: updated.notes,
           rating: updated.rating,
+          supportingDocuments: updated.supportingDocuments,
         })
         .catch((err) => {
           console.warn('[Backend] Applicant update persist failed:', err?.message || err);
@@ -2244,8 +2352,10 @@ export default function App() {
         yearsExperience: app.yearsExperience,
         coverLetter: app.coverLetter,
         cvFileName: app.cvFileName,
+        cvFileData: app.cvFileData,
         motivationLetterFileName: app.motivationLetterFileName,
         motivationLetterFileData: app.motivationLetterFileData,
+        supportingDocuments: app.supportingDocuments,
       })
       .then((res) => {
         if (res?.data?.applicant?.id) {
@@ -2557,6 +2667,9 @@ export default function App() {
       onUpdateSocialLink={handleUpdateSocialLink}
       onDeleteSocialLink={handleDeleteSocialLink}
       onResetSocialLinks={handleResetSocialLinks}
+      headerAdverts={headerAdverts}
+      onUpdateHeaderAdverts={setHeaderAdverts}
+      onResetHeaderAdverts={() => setHeaderAdverts(INITIAL_HEADER_ADVERTS)}
       employeeOfTheYear={bestEmployee}
       bestEmployees={bestEmployees}
       onSelectEmployeeOfTheYear={setSelectedBestEmployeeId}
@@ -2637,6 +2750,10 @@ export default function App() {
         saccoInfo={saccoInfo}
         navItems={navItems}
         systemImages={systemImages}
+        headerAdverts={headerAdverts}
+        onToggleHeaderAdverts={() =>
+          setHeaderAdverts((prev) => ({ ...prev, enabled: !prev.enabled }))
+        }
         onOpenManagerLogin={() => setIsManagerLoginModalOpen(true)}
         activeSection={activeView}
       />

@@ -26,6 +26,45 @@ const applicantMessageSchema = new mongoose.Schema(
   { _id: true }
 );
 
+const supportingDocumentSchema = new mongoose.Schema(
+  {
+    id: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    category: {
+      type: String,
+      enum: ['degree', 'certificate', 'work_experience', 'recommendation', 'id_copy', 'other'],
+      default: 'other',
+    },
+    label: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    fileName: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    fileData: {
+      type: String,
+      default: '',
+    },
+    fileType: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    fileSize: {
+      type: Number,
+      default: 0,
+    },
+  },
+  { _id: true }
+);
+
 const applicantFeedbackSchema = new mongoose.Schema(
   {
     authorId: {
@@ -136,6 +175,10 @@ const applicantSchema = new mongoose.Schema(
       type: String,
       trim: true,
       default: '',
+    },
+    supportingDocuments: {
+      type: [supportingDocumentSchema],
+      default: [],
     },
     notes: {
       type: String,

@@ -16,6 +16,34 @@ const {
   sendApplicantStatusUpdateEmail,
 } = require('../services/email.service');
 
+const VALID_SUPPORTING_CATEGORIES = new Set([
+  'degree',
+  'certificate',
+  'work_experience',
+  'recommendation',
+  'id_copy',
+  'other',
+]);
+
+function sanitizeSupportingDocuments(rawDocs) {
+  if (!Array.isArray(rawDocs)) return [];
+  return rawDocs
+    .filter((doc) => doc && typeof doc === 'object' && String(doc.fileName || '').trim())
+    .slice(0, 15)
+    .map((doc, idx) => {
+      const cat = String(doc.category || 'other').trim();
+      return {
+        id: String(doc.id || `doc-${Date.now()}-${idx}`),
+        category: VALID_SUPPORTING_CATEGORIES.has(cat) ? cat : 'other',
+        label: String(doc.label || '').trim().slice(0, 120),
+        fileName: String(doc.fileName).trim().slice(0, 200),
+        fileData: typeof doc.fileData === 'string' ? doc.fileData : '',
+        fileType: String(doc.fileType || '').trim().slice(0, 100),
+        fileSize: Number(doc.fileSize) || 0,
+      };
+    });
+}
+
 async function listApplicants(req, res, next) {
   try {
     const { status, careerId, search, page = 1, limit = 20 } = req.query;
@@ -96,6 +124,7 @@ async function createApplicant(req, res, next) {
       motivationLetterUrl,
       motivationLetterFileName,
       motivationLetterFileData,
+      supportingDocuments,
       status,
       notes,
     } = req.body;
@@ -107,12 +136,13 @@ async function createApplicant(req, res, next) {
 
     if (safeCareerId) {
       const targetCareer = await Career.findById(safeCareerId);
-      if (targetCareer && getEffectiveCareerStatus(targetCareer) === 'closed') {
-        if (targetCareer.status !== 'closed' && isCareerDeadlineReached(targetCareer.deadline)) {
-          await Career.updateOne({ _id: targetCareer._id }, { $set: { status: 'closed' } });
+      const effectiveStatus = targetCareer ? getEffectiveCareerStatus(targetCareer) : 'open';
+      if (targetCareer && effectiveStatus !== 'open') {
+        if (targetCareer.status !== 'archived' && targetCareer.status !== 'hidden' && isCareerDeadlineReached(targetCareer.deadline)) {
+          await Career.updateOne({ _id: targetCareer._id }, { $set: { status: 'archived' } });
         }
         throw new AppError(
-          'Applications for this vacancy are closed because the deadline has passed or the position was closed.',
+          'Applications for this vacancy are closed because the deadline has passed or the position is closed/archived.',
           StatusCodes.BAD_REQUEST,
           { code: 'CAREER_CLOSED' }
         );
@@ -135,6 +165,7 @@ async function createApplicant(req, res, next) {
       coverLetter: coverLetter || '',
       motivationLetterUrl: motivationLetterUrl || motivationLetterFileData || '',
       motivationLetterFileName: motivationLetterFileName || '',
+      supportingDocuments: sanitizeSupportingDocuments(supportingDocuments),
       status: status || 'APPLIED',
       notes: notes || '',
       emailNotification: {
@@ -388,11 +419,14 @@ async function updateApplicant(req, res, next) {
       });
     }
 
-    const { status, rating, notes, comment } = req.body;
+    const { status, rating, notes, comment, supportingDocuments } = req.body;
     const previousStatus = applicant.status;
     if (status) applicant.status = status;
     if (rating !== undefined) applicant.rating = Number(rating);
     if (notes !== undefined) applicant.notes = String(notes);
+    if (Array.isArray(supportingDocuments)) {
+      applicant.supportingDocuments = sanitizeSupportingDocuments(supportingDocuments);
+    }
     if (comment) {
       applicant.feedbacks.push({
         authorId: req.user.id,

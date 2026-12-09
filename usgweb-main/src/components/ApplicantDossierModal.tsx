@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { ImigongoRibbon } from './ImigongoPattern';
 import { exportApplicantsToExcel } from '../utils/applicantExport';
+import { SupportingDocumentsList } from './SupportingDocumentsUploader';
 
 interface ApplicantDossierModalProps {
   isOpen: boolean;
@@ -225,9 +226,45 @@ export const ApplicantDossierModal: React.FC<ApplicantDossierModalProps> = ({
                 <span className="font-bold text-slate-900">{applicant.yearsExperience} Years</span>
               </div>
               {applicant.cvFileName && (
-                <div className="sm:col-span-2">
-                  <span className="text-slate-500 block">Attached Curriculum Vitae (CV):</span>
-                  <span className="font-semibold text-emerald-800">{applicant.cvFileName}</span>
+                <div className="sm:col-span-2 flex items-center justify-between gap-2 bg-slate-50 p-2.5 rounded-lg border border-slate-200">
+                  <div>
+                    <span className="text-slate-500 block text-[11px]">Attached Curriculum Vitae (CV):</span>
+                    <span className="font-semibold text-emerald-800">{applicant.cvFileName}</span>
+                  </div>
+                  {applicant.cvFileData && (
+                    <a
+                      href={applicant.cvFileData}
+                      download={applicant.cvFileName}
+                      className="px-2.5 py-1 bg-emerald-100 hover:bg-emerald-200 text-emerald-800 rounded font-bold text-[11px] shrink-0"
+                    >
+                      Download
+                    </a>
+                  )}
+                </div>
+              )}
+              {applicant.motivationLetterFileName && (
+                <div className="sm:col-span-2 flex items-center justify-between gap-2 bg-emerald-50/70 p-2.5 rounded-lg border border-emerald-200">
+                  <div>
+                    <span className="text-emerald-700 block text-[11px]">Attached Motivation Letter:</span>
+                    <span className="font-semibold text-emerald-950">{applicant.motivationLetterFileName}</span>
+                  </div>
+                  {applicant.motivationLetterFileData && (
+                    <a
+                      href={applicant.motivationLetterFileData}
+                      download={applicant.motivationLetterFileName}
+                      className="px-2.5 py-1 bg-white hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded font-bold text-[11px] shrink-0"
+                    >
+                      Download
+                    </a>
+                  )}
+                </div>
+              )}
+              {applicant.supportingDocuments && applicant.supportingDocuments.length > 0 && (
+                <div className="sm:col-span-2 space-y-1.5">
+                  <span className="text-slate-500 block text-[11px] font-bold">
+                    Other Supporting Documents ({applicant.supportingDocuments.length}):
+                  </span>
+                  <SupportingDocumentsList documents={applicant.supportingDocuments} />
                 </div>
               )}
             </div>

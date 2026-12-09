@@ -98,6 +98,13 @@ if (!env.isTest) {
   app.use(morgan('dev'));
 }
 
+// Allow larger multi-document payloads on job applicant routes without widening the global limit
+app.use(
+  ['/api/applicants', '/api/v1/applicants'],
+  express.json({ limit: '25mb' }),
+  express.urlencoded({ extended: true, limit: '25mb' })
+);
+
 app.use(express.json({ limit: env.JSON_BODY_LIMIT }));
 app.use(express.urlencoded({ extended: true, limit: env.JSON_BODY_LIMIT }));
 app.use('/uploads', express.static(uploadsDir, { maxAge: '7d', etag: true }));

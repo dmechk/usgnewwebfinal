@@ -215,6 +215,25 @@ export interface NavItemConfig {
   isPrimary?: boolean;
 }
 
+export interface HeaderAdvertItem {
+  id: string;
+  titleEn: string;
+  titleRw: string;
+  titleFr?: string;
+  badgeEn?: string;
+  badgeRw?: string;
+  badgeFr?: string;
+  linkSection?: string;
+  externalUrl?: string;
+  hidden?: boolean;
+}
+
+export interface HeaderAdvertsConfig {
+  enabled: boolean;
+  speedSeconds?: number;
+  items: HeaderAdvertItem[];
+}
+
 export interface ManagerMessage {
   id: string;
   titleEn: string;
@@ -257,7 +276,7 @@ export interface JobPosting {
   employmentType: string;
   salaryRange?: string;
   deadline: string;
-  status: 'open' | 'closed';
+  status: 'open' | 'closed' | 'hidden' | 'archived';
   descriptionEn: string;
   descriptionRw: string;
   descriptionFr?: string;
@@ -268,6 +287,24 @@ export interface JobPosting {
   responsibilitiesRw: string[];
   responsibilitiesFr?: string[];
   postedDate: string;
+}
+
+export type SupportingDocumentCategory =
+  | 'degree'
+  | 'certificate'
+  | 'work_experience'
+  | 'recommendation'
+  | 'id_copy'
+  | 'other';
+
+export interface SupportingDocumentItem {
+  id: string;
+  category: SupportingDocumentCategory;
+  label?: string;
+  fileName: string;
+  fileData?: string;
+  fileType?: string;
+  fileSize?: number;
 }
 
 export interface JobApplication {
@@ -288,6 +325,8 @@ export interface JobApplication {
   /** Motivation letter file upload (PDF, DOCX, images, any format) */
   motivationLetterFileName?: string;
   motivationLetterFileData?: string;
+  /** Additional supporting documents (degree, certificates, work experience letters, etc.) */
+  supportingDocuments?: SupportingDocumentItem[];
   appliedDate: string;
   status: 'pending' | 'shortlisted' | 'not_shortlisted' | 'interview' | 'rejected' | 'accepted' | 'waitlisted';
   notes?: string;

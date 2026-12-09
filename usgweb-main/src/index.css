@@ -556,3 +556,23 @@ header nav button:not(.active-nav):hover {
   animation-play-state: paused;
 }
 
+@keyframes marqueeScroll {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-marquee {
+  display: inline-flex;
+  width: max-content;
+  animation: marqueeScroll var(--marquee-duration, 28s) linear infinite;
+  will-change: transform;
+}
+
+.pause-marquee:hover .animate-marquee {
+  animation-play-state: paused;
+}
+

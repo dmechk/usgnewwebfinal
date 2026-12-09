@@ -17,7 +17,11 @@ import {
   RefreshCw,
   Shield,
   HardDrive,
+  Briefcase,
+  Calendar,
 } from 'lucide-react';
+import type { JobPosting } from '../types';
+import { getCareerStatusInfo, normalizeCareerDeadline, toDateTimeLocalInput } from '../utils/careerStatus';
 
 // ─────────────────────────────────────────────────────────────────
 // Types
@@ -175,15 +179,23 @@ export function archiveItem(
 interface AdminArchiveProps {
   onRestore?: (collection: string, data: Record<string, unknown>) => void;
   onSnapshotRestored?: () => void;
+  jobPostings?: JobPosting[];
+  onUpdateJobPosting?: (id: string, updated: Partial<JobPosting>) => void;
+  onDeleteJobPosting?: (id: string) => void;
 }
 
 export const AdminArchive: React.FC<AdminArchiveProps> = ({
   onRestore,
   onSnapshotRestored,
+  jobPostings = [],
+  onUpdateJobPosting,
+  onDeleteJobPosting,
 }) => {
   const [archivedItems, setArchivedItems] = useState<ArchivedItem[]>([]);
   const [snapshots, setSnapshots] = useState<SiteSnapshot[]>([]);
-  const [activeSection, setActiveSection] = useState<'archive' | 'snapshots' | 'backup'>('archive');
+  const [activeSection, setActiveSection] = useState<'archive' | 'expired-jobs' | 'snapshots' | 'backup'>('expired-jobs');
+  const [extendingJobId, setExtendingJobId] = useState<string | null>(null);
+  const [newJobDeadline, setNewJobDeadline] = useState('');
   const [collectionFilter, setCollectionFilter] = useState<string>('all');
   const [expandedItem, setExpandedItem] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
@@ -204,6 +216,7 @@ export const AdminArchive: React.FC<AdminArchiveProps> = ({
     setSnapshots(loadSnapshots());
   }, []);
 
+  const archivedJobs = jobPostings.filter((j) => getCareerStatusInfo(j).isArchived);
   const collections = ['all', ...Array.from(new Set(archivedItems.map((i) => i.collection)))];
   const filtered = collectionFilter === 'all'
     ? archivedItems
@@ -328,12 +341,12 @@ export const AdminArchive: React.FC<AdminArchiveProps> = ({
       )}
 
       {/* Header Banner */}
-      <div className="p-5 bg-gradient-to-r from-slate-900 via-slate-800 to-indigo-950 text-white rounded-2xl border border-slate-700/60 shadow-lg">
+      <div className="p-5 bg-gradient-to-r from-slate-900 via-slate-800 to-emerald-950 text-white rounded-2xl border border-slate-700/60 shadow-lg">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
           <div>
             <div className="flex items-center gap-2 mb-1">
-              <Archive className="w-5 h-5 text-indigo-400" />
-              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-widest bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
+              <Archive className="w-5 h-5 text-emerald-400" />
+              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-widest bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
                 Admin Archive & Backup Center
               </span>
             </div>
@@ -343,7 +356,11 @@ export const AdminArchive: React.FC<AdminArchiveProps> = ({
             </p>
           </div>
           <div className="flex flex-wrap gap-2 shrink-0">
-            <div className="flex items-center gap-1.5 px-3 py-1.5 bg-indigo-900/60 rounded-xl border border-indigo-700/40 text-xs text-indigo-200">
+            <div className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-900/60 rounded-xl border border-amber-700/40 text-xs text-amber-200">
+              <Briefcase className="w-3.5 h-3.5" />
+              {archivedJobs.length} archived jobs
+            </div>
+            <div className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-900/60 rounded-xl border border-emerald-700/40 text-xs text-emerald-200">
               <Archive className="w-3.5 h-3.5" />
               {archivedItems.length} archived items
             </div>
@@ -356,8 +373,8 @@ export const AdminArchive: React.FC<AdminArchiveProps> = ({
       </div>
 
       {/* Section Tabs */}
-      <div className="flex gap-1.5 bg-slate-100 p-1 rounded-xl w-fit">
-        {(['archive', 'snapshots', 'backup'] as const).map((sec) => (
+      <div className="flex flex-wrap gap-1.5 bg-slate-100 p-1 rounded-xl w-fit">
+        {(['expired-jobs', 'archive', 'snapshots', 'backup'] as const).map((sec) => (
           <button
             key={sec}
             type="button"
@@ -366,15 +383,142 @@ export const AdminArchive: React.FC<AdminArchiveProps> = ({
               activeSection === sec ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'
             }`}
           >
+            {sec === 'expired-jobs' && <Briefcase className="w-3.5 h-3.5 text-amber-600" />}
             {sec === 'archive' && <Archive className="w-3.5 h-3.5" />}
             {sec === 'snapshots' && <Database className="w-3.5 h-3.5" />}
             {sec === 'backup' && <HardDrive className="w-3.5 h-3.5" />}
+            {sec === 'expired-jobs' && `Archived / Expired Jobs (${archivedJobs.length})`}
             {sec === 'archive' && `Deleted Items (${archivedItems.length})`}
             {sec === 'snapshots' && `Snapshots (${snapshots.length})`}
             {sec === 'backup' && 'Backup / Restore'}
           </button>
         ))}
       </div>
+
+      {/* ════════════ EXPIRED / ARCHIVED JOB POSTINGS ════════════ */}
+      {activeSection === 'expired-jobs' && (
+        <div className="space-y-3">
+          {archivedJobs.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-14 text-center bg-white rounded-2xl border border-slate-200">
+              <div className="w-14 h-14 bg-amber-50 rounded-full flex items-center justify-center mb-3">
+                <Briefcase className="w-7 h-7 text-amber-400" />
+              </div>
+              <h4 className="text-sm font-bold text-slate-700">No Archived or Expired Vacancies</h4>
+              <p className="text-xs text-slate-400 max-w-sm mt-1">
+                When a job posting reaches its deadline or is manually archived, it is automatically hidden from the public and stored here.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              {archivedJobs.map((job) => {
+                const statusInfo = getCareerStatusInfo(job);
+                return (
+                  <div key={job.id} className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs space-y-3">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <h4 className="text-sm font-extrabold text-slate-900">{job.titleEn}</h4>
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-200">
+                            {statusInfo.isExpired ? 'Expired · Archived' : 'Archived'}
+                          </span>
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-600">
+                            {job.departmentEn}
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-500 mt-1">
+                          <span className="flex items-center gap-1">
+                            <Clock className="w-3 h-3 text-slate-400" />
+                            Posted On: <strong>{normalizeCareerDeadline(job.postedDate) || job.postedDate}</strong>
+                          </span>
+                          <span className="flex items-center gap-1">
+                            <Calendar className="w-3 h-3 text-rose-500" />
+                            Deadline: <strong className="text-rose-700">{normalizeCareerDeadline(job.deadline) || job.deadline}</strong>
+                          </span>
+                          <span>{job.location}</span>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        {onUpdateJobPosting && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setExtendingJobId(job.id);
+                              setNewJobDeadline(
+                                toDateTimeLocalInput(
+                                  new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10),
+                                  '23:59'
+                                )
+                              );
+                            }}
+                            className="px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                          >
+                            <RotateCcw className="w-3.5 h-3.5" />
+                            <span>Extend Deadline &amp; Reopen</span>
+                          </button>
+                        )}
+                        {onDeleteJobPosting && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (window.confirm(`Permanently delete archived vacancy "${job.titleEn}"?`)) {
+                                onDeleteJobPosting(job.id);
+                                showToast(`🗑️ Deleted archived vacancy "${job.titleEn}".`, 'info');
+                              }
+                            }}
+                            className="p-1.5 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 rounded-lg cursor-pointer"
+                            title="Delete permanently"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {extendingJobId === job.id && onUpdateJobPosting && (
+                      <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 flex flex-wrap items-end gap-3 text-xs">
+                        <div className="flex-1 min-w-[200px]">
+                          <label className="block font-bold text-emerald-950 mb-1">
+                            New Future Deadline (Date &amp; Time)
+                          </label>
+                          <input
+                            type="datetime-local"
+                            value={newJobDeadline}
+                            onChange={(e) => setNewJobDeadline(e.target.value)}
+                            className="w-full px-2.5 py-1.5 bg-white border border-emerald-300 rounded-lg text-xs"
+                          />
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (!newJobDeadline) return;
+                            onUpdateJobPosting(job.id, {
+                              deadline: newJobDeadline,
+                              status: 'open',
+                            });
+                            setExtendingJobId(null);
+                            showToast(`✅ Restored "${job.titleEn}" with new deadline.`, 'success');
+                          }}
+                          className="px-3.5 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg font-bold cursor-pointer"
+                        >
+                          Save &amp; Republish
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setExtendingJobId(null)}
+                          className="px-3 py-1.5 bg-white text-slate-600 border border-slate-200 rounded-lg font-semibold cursor-pointer"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* ════════════ ARCHIVE ════════════ */}
       {activeSection === 'archive' && (
@@ -386,7 +530,7 @@ export const AdminArchive: React.FC<AdminArchiveProps> = ({
                 <button key={col} type="button"
                   onClick={() => setCollectionFilter(col)}
                   className={`px-2.5 py-1 rounded-full text-[11px] font-bold transition-all cursor-pointer ${
-                    collectionFilter === col ? 'bg-indigo-700 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    collectionFilter === col ? 'bg-emerald-700 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                   }`}
                 >
                   {col === 'all' ? `All (${archivedItems.length})` : (COLLECTION_LABELS[col] || col)}
@@ -417,8 +561,8 @@ export const AdminArchive: React.FC<AdminArchiveProps> = ({
 
           {filtered.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-16 text-center">
-              <div className="w-16 h-16 bg-indigo-50 rounded-full flex items-center justify-center mb-4">
-                <Archive className="w-8 h-8 text-indigo-300" />
+              <div className="w-16 h-16 bg-emerald-50 rounded-full flex items-center justify-center mb-4">
+                <Archive className="w-8 h-8 text-emerald-300" />
               </div>
               <h4 className="text-sm font-bold text-slate-600">Archive is empty</h4>
               <p className="text-xs text-slate-400 max-w-xs mt-1">
@@ -430,13 +574,13 @@ export const AdminArchive: React.FC<AdminArchiveProps> = ({
               {filtered.map((item) => (
                 <div key={item.archiveId} className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
                   <div className="flex items-center gap-3 p-3.5">
-                    <div className="w-8 h-8 rounded-xl bg-indigo-100 flex items-center justify-center shrink-0">
-                      <Package className="w-4 h-4 text-indigo-600" />
+                    <div className="w-8 h-8 rounded-xl bg-emerald-100 flex items-center justify-center shrink-0">
+                      <Package className="w-4 h-4 text-emerald-700" />
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
                         <span className="text-sm font-bold text-slate-800 truncate">{item.label}</span>
-                        <span className="px-2 py-0.5 bg-indigo-50 text-indigo-700 text-[10px] font-bold rounded-full border border-indigo-200">
+                        <span className="px-2 py-0.5 bg-emerald-50 text-emerald-700 text-[10px] font-bold rounded-full border border-emerald-200">
                           {COLLECTION_LABELS[item.collection] || item.collection}
                         </span>
                       </div>
@@ -494,12 +638,12 @@ export const AdminArchive: React.FC<AdminArchiveProps> = ({
       {/* ════════════ SNAPSHOTS ════════════ */}
       {activeSection === 'snapshots' && (
         <div className="space-y-4">
-          <div className="p-4 bg-gradient-to-r from-indigo-50 to-blue-50 border border-indigo-200 rounded-2xl">
+          <div className="p-4 bg-gradient-to-r from-emerald-50 to-slate-50 border border-emerald-200 rounded-2xl">
             <div className="flex items-center gap-2 mb-2">
-              <Save className="w-4 h-4 text-indigo-600" />
-              <span className="text-xs font-bold text-indigo-800 uppercase tracking-wider">Create New Snapshot</span>
+              <Save className="w-4 h-4 text-emerald-700" />
+              <span className="text-xs font-bold text-emerald-900 uppercase tracking-wider">Create New Snapshot</span>
             </div>
-            <p className="text-[11px] text-indigo-600 mb-3">
+            <p className="text-[11px] text-emerald-700 mb-3">
               A snapshot captures the full current state of your site. Create one before major changes.
             </p>
             <div className="flex gap-2">
@@ -508,10 +652,10 @@ export const AdminArchive: React.FC<AdminArchiveProps> = ({
                 onChange={(e) => setSnapshotLabel(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && handleCreateSnapshot()}
                 placeholder={`e.g. Before bulk edit – ${new Date().toLocaleDateString()}`}
-                className="flex-1 px-3 py-2 bg-white border border-indigo-200 rounded-xl text-xs focus:ring-2 focus:ring-indigo-400 focus:outline-none"
+                className="flex-1 px-3 py-2 bg-white border border-emerald-200 rounded-xl text-xs focus:ring-2 focus:ring-emerald-400 focus:outline-none"
               />
               <button type="button" onClick={handleCreateSnapshot}
-                className="px-4 py-2 bg-indigo-700 hover:bg-indigo-800 text-white text-xs font-bold rounded-xl cursor-pointer flex items-center gap-1.5">
+                className="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-xl cursor-pointer flex items-center gap-1.5">
                 <Save className="w-3.5 h-3.5" /> Save Snapshot
               </button>
             </div>
@@ -519,8 +663,8 @@ export const AdminArchive: React.FC<AdminArchiveProps> = ({
 
           {snapshots.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-14 text-center">
-              <div className="w-14 h-14 bg-blue-50 rounded-full flex items-center justify-center mb-3">
-                <Database className="w-7 h-7 text-blue-300" />
+              <div className="w-14 h-14 bg-emerald-50 rounded-full flex items-center justify-center mb-3">
+                <Database className="w-7 h-7 text-emerald-300" />
               </div>
               <h4 className="text-sm font-bold text-slate-600">No snapshots yet</h4>
               <p className="text-xs text-slate-400 max-w-xs mt-1">Create your first snapshot above before making big changes.</p>
@@ -611,17 +755,17 @@ export const AdminArchive: React.FC<AdminArchiveProps> = ({
             </div>
           </div>
 
-          <div className="p-5 bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 rounded-2xl">
+          <div className="p-5 bg-gradient-to-r from-slate-50 to-emerald-50 border border-emerald-200 rounded-2xl">
             <div className="flex items-start gap-3">
-              <div className="w-10 h-10 bg-blue-100 rounded-xl flex items-center justify-center shrink-0">
-                <Upload className="w-5 h-5 text-blue-700" />
+              <div className="w-10 h-10 bg-emerald-100 rounded-xl flex items-center justify-center shrink-0">
+                <Upload className="w-5 h-5 text-emerald-700" />
               </div>
               <div className="flex-1">
-                <h4 className="text-sm font-bold text-blue-900">Import Backup File</h4>
-                <p className="text-xs text-blue-700 mt-0.5 mb-3">
+                <h4 className="text-sm font-bold text-emerald-950">Import Backup File</h4>
+                <p className="text-xs text-emerald-800 mt-0.5 mb-3">
                   Upload a previously downloaded backup. It will appear as a snapshot in the Snapshots tab so you can review it before restoring.
                 </p>
-                <label className="cursor-pointer px-5 py-2.5 bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold rounded-xl flex items-center gap-2 shadow-md w-fit">
+                <label className="cursor-pointer px-5 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold rounded-xl flex items-center gap-2 shadow-md w-fit">
                   <Upload className="w-4 h-4" /> Select Backup File (.json)
                   <input type="file" accept=".json" onChange={handleImportBackup} className="hidden" />
                 </label>

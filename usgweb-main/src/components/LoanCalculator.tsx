@@ -128,7 +128,7 @@ export const LoanCalculator: React.FC<LoanCalculatorProps> = ({
                 value={amount || ''}
                 onChange={(e) => setAmount(Number(e.target.value))}
                 placeholder="500000"
-                className="w-full px-4 py-3 bg-white border border-slate-300 rounded-lg text-slate-900 font-mono-numbers text-base focus:outline-none focus:ring-2 focus:ring-[#1b3a27] focus:border-transparent transition-all placeholder:text-slate-400"
+                className="w-full px-4 py-3 bg-white border border-slate-300 rounded-lg text-slate-900 font-mono-numbers text-base focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:border-transparent transition-all placeholder:text-slate-400"
               />
             </div>
 
@@ -149,7 +149,7 @@ export const LoanCalculator: React.FC<LoanCalculatorProps> = ({
                 value={tenureMonths || ''}
                 onChange={(e) => setTenureMonths(Number(e.target.value))}
                 placeholder="12"
-                className="w-full px-4 py-3 bg-white border border-slate-300 rounded-lg text-slate-900 font-mono-numbers text-base focus:outline-none focus:ring-2 focus:ring-[#1b3a27] focus:border-transparent transition-all placeholder:text-slate-400"
+                className="w-full px-4 py-3 bg-white border border-slate-300 rounded-lg text-slate-900 font-mono-numbers text-base focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:border-transparent transition-all placeholder:text-slate-400"
               />
             </div>
 
@@ -170,14 +170,14 @@ export const LoanCalculator: React.FC<LoanCalculatorProps> = ({
                 value={annualRate || ''}
                 onChange={(e) => setAnnualRate(Number(e.target.value))}
                 placeholder="18"
-                className="w-full px-4 py-3 bg-white border border-slate-300 rounded-lg text-slate-900 font-mono-numbers text-base focus:outline-none focus:ring-2 focus:ring-[#1b3a27] focus:border-transparent transition-all placeholder:text-slate-400"
+                className="w-full px-4 py-3 bg-white border border-slate-300 rounded-lg text-slate-900 font-mono-numbers text-base focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:border-transparent transition-all placeholder:text-slate-400"
               />
             </div>
 
             {/* Calculate Button */}
             <button
               type="submit"
-              className="w-full py-3.5 px-4 bg-[#1b3a27] hover:bg-[#132c1c] active:bg-[#0e2115] text-white text-base font-bold rounded-lg shadow-sm transition-all duration-150 cursor-pointer flex items-center justify-center tracking-wide"
+              className="w-full py-3.5 px-4 bg-emerald-700 hover:bg-emerald-800 active:bg-emerald-900 text-white text-base font-bold rounded-lg shadow-sm transition-all duration-150 cursor-pointer flex items-center justify-center tracking-wide"
             >
               {currentLang === 'fr'
                 ? 'Calculer la Mensualité'
@@ -190,7 +190,7 @@ export const LoanCalculator: React.FC<LoanCalculatorProps> = ({
           {/* Calculation Summary Results */}
           {hasCalculated && (
             <div className="mt-6 pt-6 border-t border-slate-100 space-y-4 animate-in fade-in duration-300">
-              <div className="bg-[#F5F0FF]/80 border border-[#DCCCFF] rounded-xl p-4 text-center">
+              <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-4 text-center">
                 <span className="text-xs uppercase font-bold tracking-wider text-slate-600 block mb-1">
                   {currentLang === 'fr'
                     ? 'Mensualité Estimée'
@@ -198,7 +198,7 @@ export const LoanCalculator: React.FC<LoanCalculatorProps> = ({
                     ? 'Ayishyurwa Buri Kwezi'
                     : 'Estimated Monthly Payment'}
                 </span>
-                <span className="text-2xl sm:text-3xl font-extrabold text-[#1b3a27] font-mono-numbers">
+                <span className="text-2xl sm:text-3xl font-extrabold text-emerald-700 font-mono-numbers">
                   {monthlyInstallment.toLocaleString()} <span className="text-sm font-semibold text-slate-600">RWF</span>
                 </span>
               </div>
@@ -314,7 +314,7 @@ export const LoanCalculator: React.FC<LoanCalculatorProps> = ({
                     <tr key={row.month} className="hover:bg-slate-50 transition-colors">
                       <td className="py-2 px-3 font-semibold text-slate-700">M{row.month}</td>
                       <td className="py-2 px-3 text-right text-slate-900 font-medium">{row.monthlyPayment.toLocaleString()}</td>
-                      <td className="py-2 px-3 text-right text-[#1b3a27] font-medium">{row.principalPayment.toLocaleString()}</td>
+                      <td className="py-2 px-3 text-right text-emerald-700 font-medium">{row.principalPayment.toLocaleString()}</td>
                       <td className="py-2 px-3 text-right text-slate-500">{row.interestPayment.toLocaleString()}</td>
                       <td className="py-2 px-3 text-right font-semibold text-slate-800">{row.balance.toLocaleString()}</td>
                     </tr>

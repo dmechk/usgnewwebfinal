@@ -4,7 +4,8 @@ import {
   Sparkles, Clock, DollarSign, ArrowRight
 } from 'lucide-react';
 import type { JobPosting } from '../types';
-import { getCareerStatusInfo } from '../utils/careerStatus';
+import { getCareerStatusInfo, normalizeCareerDeadline } from '../utils/careerStatus';
+import { CareerCountdownTimer } from './CareerCountdownTimer';
 
 interface JobDetailsPageProps {
   job: JobPosting | null;
@@ -34,6 +35,29 @@ export const JobDetailsPage: React.FC<JobDetailsPageProps> = ({
 
   const statusInfo = getCareerStatusInfo(job);
   const isClosed = statusInfo.isClosed;
+
+  if (!statusInfo.isPubliclyVisible) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
+        <div className="bg-white rounded-3xl border border-slate-200 shadow-lg p-8 sm:p-10 max-w-md w-full text-center space-y-4">
+          <p className="text-xl font-black text-slate-900">
+            {statusInfo.isHidden ? 'Vacancy Currently Hidden' : 'Vacancy Archived · Deadline Reached'}
+          </p>
+          <p className="text-sm text-slate-500">
+            {statusInfo.isHidden
+              ? 'This job posting is currently hidden from public view.'
+              : `This job posting expired on ${normalizeCareerDeadline(job.deadline) || job.deadline} and has been moved to the Admin Archive.`}
+          </p>
+          <button
+            onClick={onBack}
+            className="px-6 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl font-bold text-sm cursor-pointer"
+          >
+            ← Back to Open Vacancies
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   const jobTitle = currentLang === 'fr'
     ? job.titleFr || job.titleEn
@@ -145,6 +169,18 @@ export const JobDetailsPage: React.FC<JobDetailsPageProps> = ({
 
           {/* Description */}
           <p className="text-slate-600 leading-relaxed text-sm sm:text-base">{description}</p>
+
+          {/* Real-Time Countdown Timer */}
+          {job.deadline && (
+            <div className="mt-6">
+              <CareerCountdownTimer
+                jobId={job.id}
+                postedDate={job.postedDate}
+                deadline={job.deadline}
+                status={statusInfo.effectiveStatus}
+              />
+            </div>
+          )}
         </div>
 
         {/* Requirements */}

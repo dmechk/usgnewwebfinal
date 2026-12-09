@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { Language, ThemeColor, SaccoContactInfo, NavItemConfig, SystemImagesConfig } from '../types';
-import { SACCO_INFO, THEME_OPTIONS, INITIAL_NAV_ITEMS } from '../data/saccoData';
+import { Language, ThemeColor, SaccoContactInfo, NavItemConfig, SystemImagesConfig, HeaderAdvertsConfig, HeaderAdvertItem } from '../types';
+import { SACCO_INFO, THEME_OPTIONS, INITIAL_NAV_ITEMS, INITIAL_HEADER_ADVERTS } from '../data/saccoData';
 import {
   Phone, Smartphone, Menu, X, Mail, Shield, LogOut, Settings, Palette,
   Check, ImageIcon, Compass, Users, Layers, Briefcase, Bell, Quote, UserCheck,
+  Megaphone, EyeOff, Edit2,
 } from 'lucide-react';
 import { ImigongoRibbon } from './ImigongoPattern';
 import { TailwindClasses } from '../constants/tailwindClasses';
@@ -24,6 +25,8 @@ interface HeaderProps {
   saccoInfo?: SaccoContactInfo;
   navItems?: NavItemConfig[];
   systemImages?: SystemImagesConfig;
+  headerAdverts?: HeaderAdvertsConfig;
+  onToggleHeaderAdverts?: () => void;
   activeSection?: string;
   onOpenManagerLogin?: () => void;
 }
@@ -42,6 +45,8 @@ export const Header: React.FC<HeaderProps> = ({
   saccoInfo = SACCO_INFO,
   navItems = INITIAL_NAV_ITEMS,
   systemImages,
+  headerAdverts = INITIAL_HEADER_ADVERTS,
+  onToggleHeaderAdverts,
   activeSection = 'all',
 }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -224,6 +229,18 @@ export const Header: React.FC<HeaderProps> = ({
                 </button>
               )}
 
+              {!isLoanOfficer && (isMediaAdmin || isSuperAdmin || isMD) && (
+                <button
+                  type="button"
+                  onClick={() => onOpenAdminConsole('header-adverts')}
+                  className="text-[11px] bg-emerald-800 hover:bg-emerald-700 px-2.5 py-0.5 rounded font-medium flex items-center gap-1 transition-colors cursor-pointer"
+                  title="Manage Header Marquee Adverts (CRUD & Visibility)"
+                >
+                  <Megaphone className="w-3 h-3 text-emerald-300" />
+                  <span>Adverts</span>
+                </button>
+              )}
+
               <button
                 type="button"
                 onClick={() => onOpenAdminConsole()}
@@ -372,6 +389,103 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Modern Header Advert Marquee Strip (CRUD & Hideable by Admin) */}
+      {(() => {
+        const activeAdverts: HeaderAdvertItem[] = (headerAdverts?.items || []).filter((a) => !a.hidden);
+        if (headerAdverts?.enabled === false || activeAdverts.length === 0) return null;
+
+        const marqueeSpeed = Math.max(12, Math.min(60, Number(headerAdverts?.speedSeconds) || 28));
+        const repeatedAdverts = [...activeAdverts, ...activeAdverts];
+
+        const getAdvertTitle = (ad: HeaderAdvertItem) => {
+          if (currentLang === 'fr') return ad.titleFr || ad.titleEn;
+          if (currentLang === 'rw') return ad.titleRw || ad.titleEn;
+          return ad.titleEn;
+        };
+
+        const getAdvertBadge = (ad: HeaderAdvertItem) => {
+          if (currentLang === 'fr') return ad.badgeFr || ad.badgeEn || 'AVIS';
+          if (currentLang === 'rw') return ad.badgeRw || ad.badgeEn || 'ITANGAZO';
+          return ad.badgeEn || 'NOTICE';
+        };
+
+        const handleAdvertClick = (ad: HeaderAdvertItem) => {
+          if (ad.externalUrl) {
+            window.open(ad.externalUrl, '_blank', 'noopener,noreferrer');
+          } else if (ad.linkSection) {
+            handleNavClick(ad.linkSection);
+          }
+        };
+
+        return (
+          <div className="bg-emerald-800 text-white border-b border-emerald-700/80 py-1.5 px-3 sm:px-6 lg:px-8 pause-marquee">
+            <div className="max-w-7xl mx-auto flex items-center gap-2.5">
+              {/* Fixed Label Pill */}
+              <div className="shrink-0 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-950/80 border border-emerald-600/60 text-[10px] font-extrabold uppercase tracking-widest text-amber-300 shadow-2xs">
+                <Megaphone className="w-3 h-3 text-emerald-300 animate-pulse" />
+                <span>
+                  {currentLang === 'fr' ? 'Annonces' : currentLang === 'rw' ? 'Amakuru' : 'Updates'}
+                </span>
+              </div>
+
+              {/* Continuous Marquee Viewport */}
+              <div className="flex-1 overflow-hidden relative">
+                <div
+                  className="animate-marquee items-center gap-8"
+                  style={{ '--marquee-duration': `${marqueeSpeed}s` } as React.CSSProperties}
+                >
+                  {repeatedAdverts.map((ad, idx) => {
+                    const isClickable = Boolean(ad.externalUrl || ad.linkSection);
+                    return (
+                      <button
+                        key={`${ad.id}-${idx}`}
+                        type="button"
+                        onClick={() => handleAdvertClick(ad)}
+                        className={`inline-flex items-center gap-2 text-xs whitespace-nowrap transition-colors ${
+                          isClickable ? 'cursor-pointer hover:text-amber-200' : 'cursor-default'
+                        }`}
+                      >
+                        <span className="px-2 py-0.5 rounded-md bg-emerald-950/60 border border-emerald-600/50 text-[10px] font-black tracking-wider text-emerald-200">
+                          {getAdvertBadge(ad)}
+                        </span>
+                        <span className="font-medium text-emerald-50">{getAdvertTitle(ad)}</span>
+                        <span className="text-emerald-400/70 pl-4 select-none">•</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Quick Admin Controls */}
+              {isManagerLoggedIn && (
+                <div className="shrink-0 flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => onOpenAdminConsole('header-adverts')}
+                    className="px-2 py-0.5 bg-emerald-950/70 hover:bg-emerald-950 text-emerald-100 rounded text-[10px] font-bold flex items-center gap-1 border border-emerald-600/50 cursor-pointer"
+                    title="Manage Header Adverts (CRUD)"
+                  >
+                    <Edit2 className="w-2.5 h-2.5" />
+                    <span className="hidden sm:inline">Edit</span>
+                  </button>
+                  {onToggleHeaderAdverts && (
+                    <button
+                      type="button"
+                      onClick={onToggleHeaderAdverts}
+                      className="px-2 py-0.5 bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 rounded text-[10px] font-bold flex items-center gap-1 border border-amber-400/40 cursor-pointer"
+                      title="Hide Header Marquee Advert"
+                    >
+                      <EyeOff className="w-2.5 h-2.5" />
+                      <span className="hidden sm:inline">Hide</span>
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Main Navigation Bar */}
       <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 flex items-center justify-between gap-2 lg:gap-3 xl:gap-5 py-2 sm:py-2.5">

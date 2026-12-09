@@ -1,48 +1,56 @@
 'use strict';
 
 /**
- * Determine whether a career posting's deadline has already passed.
- * Treats the deadline calendar date as open through 23:59:59.999 local time on that date.
+ * Resolve a deadline date or datetime into its exact expiration timestamp in ms.
+ * - Date-only strings ("YYYY-MM-DD") and midnight ISO UTC dates ("YYYY-MM-DDT00:00:00.000Z")
+ *   expire at 23:59:59.999 local time on that calendar date.
+ * - Explicit datetime values ("YYYY-MM-DDTHH:mm" or non-midnight ISO) expire at their exact timestamp.
  */
-function isCareerDeadlineReached(deadline) {
-  if (!deadline) return false;
+function getDeadlineTimestampMs(deadline) {
+  if (!deadline) return null;
 
   const raw = deadline instanceof Date ? deadline.toISOString() : String(deadline).trim();
-  const isoMatch = raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  const dateOnlyMatch = raw.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  const midnightIsoMatch = raw.match(/^(\d{4})-(\d{2})-(\d{2})T00:00(?::00(?:\.000)?)?(?:Z|\+00:00)?$/i);
 
-  let endOfDayMs = NaN;
-  if (isoMatch) {
-    const year = Number(isoMatch[1]);
-    const month = Number(isoMatch[2]) - 1;
-    const day = Number(isoMatch[3]);
-    endOfDayMs = new Date(year, month, day, 23, 59, 59, 999).getTime();
-  } else {
-    const parsed = new Date(raw);
-    if (!Number.isNaN(parsed.getTime())) {
-      endOfDayMs = new Date(
-        parsed.getFullYear(),
-        parsed.getMonth(),
-        parsed.getDate(),
-        23,
-        59,
-        59,
-        999
-      ).getTime();
-    }
+  if (dateOnlyMatch || midnightIsoMatch) {
+    const match = dateOnlyMatch || midnightIsoMatch;
+    const year = Number(match[1]);
+    const month = Number(match[2]) - 1;
+    const day = Number(match[3]);
+    return new Date(year, month, day, 23, 59, 59, 999).getTime();
   }
 
-  if (Number.isNaN(endOfDayMs)) return false;
-  return Date.now() > endOfDayMs;
+  const parsed = new Date(raw);
+  if (Number.isNaN(parsed.getTime())) return null;
+  return parsed.getTime();
+}
+
+function isCareerDeadlineReached(deadline) {
+  const endMs = getDeadlineTimestampMs(deadline);
+  if (endMs === null) return false;
+  return Date.now() > endMs;
 }
 
 function getEffectiveCareerStatus(career) {
-  if (!career) return 'closed';
+  if (!career) return 'archived';
+  if (career.status === 'hidden') return 'hidden';
+  if (career.status === 'archived') {
+    return isCareerDeadlineReached(career.deadline) ? 'archived' : 'archived';
+  }
+  if (isCareerDeadlineReached(career.deadline)) return 'archived';
   if (career.status === 'closed' || career.isPublished === false) return 'closed';
-  if (isCareerDeadlineReached(career.deadline)) return 'closed';
   return 'open';
 }
 
+function isCareerPubliclyVisible(career) {
+  const effective = getEffectiveCareerStatus(career);
+  return effective === 'open' || effective === 'closed';
+}
+
 module.exports = {
+  getDeadlineTimestampMs,
   isCareerDeadlineReached,
   getEffectiveCareerStatus,
+  isCareerPubliclyVisible,
 };

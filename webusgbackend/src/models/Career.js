@@ -61,7 +61,7 @@ const careerSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ['open', 'closed'],
+      enum: ['open', 'closed', 'hidden', 'archived'],
       default: 'open',
       index: true,
     },

@@ -271,14 +271,14 @@ export const ContactSection: React.FC<ContactSectionProps> = ({
         {/* 3 Core Contact Cards: WhatsApp, Phone, Email */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {/* Card 1: WhatsApp (Primary digital chat) */}
-          <div className="bg-gradient-to-b from-emerald-50/70 to-white rounded-3xl border-2 border-emerald-500/40 p-6 sm:p-7 shadow-xs hover:shadow-md transition-all flex flex-col justify-between relative group">
+          <div className="bg-slate-50 rounded-3xl border border-emerald-200 hover:border-emerald-400 p-6 sm:p-7 shadow-xs hover:shadow-md transition-all flex flex-col justify-between relative group">
             <div className="space-y-4">
               <div className="flex items-center justify-between">
-                <div className="w-12 h-12 rounded-2xl bg-emerald-600 text-white flex items-center justify-center shadow-md shadow-emerald-600/30">
-                  <MessageSquare className="w-6 h-6" />
+                <div className="w-12 h-12 rounded-2xl bg-emerald-700 text-white flex items-center justify-center shadow-md shadow-emerald-700/20">
+                  <MessageSquare className="w-6 h-6 text-emerald-100" />
                 </div>
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping" />
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-ping" />
                   {currentLang === 'fr' ? 'WhatsApp Rapide' : currentLang === 'rw' ? 'Kuri WhatsApp' : 'Fast WhatsApp'}
                 </span>
               </div>
@@ -300,9 +300,9 @@ export const ContactSection: React.FC<ContactSectionProps> = ({
                 </p>
               </div>
 
-              <div className="p-3 bg-white rounded-xl border border-emerald-200 font-mono text-sm font-bold text-emerald-900 flex items-center justify-between">
+              <div className="p-3 bg-white rounded-xl border border-slate-200 font-mono text-sm font-bold text-slate-900 flex items-center justify-between">
                 <span>{saccoInfo.whatsapp || saccoInfo.phone}</span>
-                <span className="text-[11px] text-emerald-700 font-sans font-normal">(+250 Rwanda)</span>
+                <span className="text-[11px] text-emerald-700 font-sans font-medium">(+250 Rwanda)</span>
               </div>
             </div>
 
@@ -311,9 +311,9 @@ export const ContactSection: React.FC<ContactSectionProps> = ({
                 href={whatsappUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="w-full py-3 px-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-sm transition-all active:scale-98 group-hover:bg-emerald-700"
+                className="w-full py-3 px-4 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-sm transition-all active:scale-98"
               >
-                <MessageSquare className="w-4 h-4" />
+                <MessageSquare className="w-4 h-4 text-emerald-200" />
                 <span>
                   {currentLang === 'fr'
                     ? 'Ouvrir WhatsApp Chat'
@@ -327,13 +327,13 @@ export const ContactSection: React.FC<ContactSectionProps> = ({
           </div>
 
           {/* Card 2: Phone Calling */}
-          <div className="bg-slate-50 rounded-3xl border border-slate-200 p-6 sm:p-7 shadow-xs hover:shadow-md transition-all flex flex-col justify-between relative group">
+          <div className="bg-slate-50 rounded-3xl border border-emerald-200 hover:border-emerald-400 p-6 sm:p-7 shadow-xs hover:shadow-md transition-all flex flex-col justify-between relative group">
             <div className="space-y-4">
               <div className="flex items-center justify-between">
-                <div className="w-12 h-12 rounded-2xl bg-slate-900 text-white flex items-center justify-center shadow-md shadow-slate-900/20">
-                  <Phone className="w-6 h-6 text-emerald-400" />
+                <div className="w-12 h-12 rounded-2xl bg-emerald-700 text-white flex items-center justify-center shadow-md shadow-emerald-700/20">
+                  <Phone className="w-6 h-6 text-emerald-100" />
                 </div>
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-200 text-slate-700">
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
                   <Clock className="w-3 h-3" />
                   {currentLang === 'fr' ? 'Ligne Directe' : currentLang === 'rw' ? 'Telefone' : 'Direct Line'}
                 </span>
@@ -372,9 +372,9 @@ export const ContactSection: React.FC<ContactSectionProps> = ({
             <div className="pt-6">
               <a
                 href={`tel:${saccoInfo.phone}`}
-                className="w-full py-3 px-4 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-sm transition-all active:scale-98"
+                className="w-full py-3 px-4 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-sm transition-all active:scale-98"
               >
-                <Phone className="w-4 h-4 text-emerald-400" />
+                <Phone className="w-4 h-4 text-emerald-200" />
                 <span>
                   {currentLang === 'fr'
                     ? 'Appeler Maintenant'
@@ -387,11 +387,11 @@ export const ContactSection: React.FC<ContactSectionProps> = ({
           </div>
 
           {/* Card 3: Official Email */}
-          <div className="bg-slate-50 rounded-3xl border border-slate-200 p-6 sm:p-7 shadow-xs hover:shadow-md transition-all flex flex-col justify-between relative group">
+          <div className="bg-slate-50 rounded-3xl border border-emerald-200 hover:border-emerald-400 p-6 sm:p-7 shadow-xs hover:shadow-md transition-all flex flex-col justify-between relative group">
             <div className="space-y-4">
               <div className="flex items-center justify-between">
-                <div className="w-12 h-12 rounded-2xl bg-emerald-800 text-white flex items-center justify-center shadow-md shadow-emerald-800/20">
-                  <Mail className="w-6 h-6 text-emerald-200" />
+                <div className="w-12 h-12 rounded-2xl bg-emerald-700 text-white flex items-center justify-center shadow-md shadow-emerald-700/20">
+                  <Mail className="w-6 h-6 text-emerald-100" />
                 </div>
                 <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
                   <ShieldCheck className="w-3 h-3" />
@@ -436,9 +436,9 @@ export const ContactSection: React.FC<ContactSectionProps> = ({
             <div className="pt-6">
               <a
                 href={`mailto:${saccoInfo.email}`}
-                className="w-full py-3 px-4 bg-emerald-800 hover:bg-emerald-900 text-white rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-sm transition-all active:scale-98"
+                className="w-full py-3 px-4 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-sm transition-all active:scale-98"
               >
-                <Mail className="w-4 h-4" />
+                <Mail className="w-4 h-4 text-emerald-200" />
                 <span>
                   {currentLang === 'fr'
                     ? 'Envoyer un E-mail Officiel'

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Language, JobPosting, JobApplication } from '../types';
+import { Language, JobPosting, JobApplication, SupportingDocumentItem } from '../types';
+import { SupportingDocumentsUploader } from './SupportingDocumentsUploader';
 import { SACCO_INFO } from '../data/saccoData';
 import {
   X,
@@ -51,6 +52,7 @@ export const JobApplicationModal: React.FC<JobApplicationModalProps> = ({
   const [cvFileData, setCvFileData] = useState('');
   const [motivationLetterFileName, setMotivationLetterFileName] = useState('');
   const [motivationLetterFileData, setMotivationLetterFileData] = useState('');
+  const [supportingDocuments, setSupportingDocuments] = useState<SupportingDocumentItem[]>([]);
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [appReference, setAppReference] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
@@ -158,6 +160,7 @@ export const JobApplicationModal: React.FC<JobApplicationModalProps> = ({
       cvFileData: cvFileData || undefined,
       motivationLetterFileName: motivationLetterFileName || undefined,
       motivationLetterFileData: motivationLetterFileData || undefined,
+      supportingDocuments: supportingDocuments.length > 0 ? supportingDocuments : undefined,
     });
 
     setIsSubmitted(true);
@@ -174,6 +177,7 @@ export const JobApplicationModal: React.FC<JobApplicationModalProps> = ({
     setCvFileData('');
     setMotivationLetterFileName('');
     setMotivationLetterFileData('');
+    setSupportingDocuments([]);
     setErrorMsg('');
     onClose();
   };
@@ -281,7 +285,12 @@ export const JobApplicationModal: React.FC<JobApplicationModalProps> = ({
                     onChange={(e) => setSelectedJobId(e.target.value)}
                     className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs sm:text-sm font-medium text-slate-900 focus:bg-white focus:border-emerald-500 focus:outline-hidden"
                   >
-                    {allJobs.map((j) => {
+                    {allJobs
+                      .filter((j) => {
+                        const s = getCareerStatusInfo(j);
+                        return s.isPubliclyVisible || j.id === selectedJobId;
+                      })
+                      .map((j) => {
                       const jClosed = getCareerStatusInfo(j).isClosed;
                       return (
                         <option key={j.id} value={j.id} disabled={jClosed}>
@@ -495,6 +504,14 @@ export const JobApplicationModal: React.FC<JobApplicationModalProps> = ({
                   </span>
                 </div>
               </div>
+
+              {/* Other Supporting Documents Upload */}
+              <SupportingDocumentsUploader
+                documents={supportingDocuments}
+                onChange={setSupportingDocuments}
+                onError={setErrorMsg}
+                compact
+              />
 
               {/* Submit Buttons */}
               <div className="pt-4 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">

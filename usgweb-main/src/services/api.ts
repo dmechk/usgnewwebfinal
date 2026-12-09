@@ -362,7 +362,7 @@ export const careersApi = {
           description: string;
           requirements: string[];
           deadline?: string;
-          status?: 'open' | 'closed';
+          status?: 'open' | 'closed' | 'hidden' | 'archived';
           deadlineExpired?: boolean;
           isPublished: boolean;
           publishedAt?: string;
@@ -385,7 +385,9 @@ export const careersApi = {
     description: string;
     requirements?: string[];
     deadline?: string;
-    status?: 'open' | 'closed';
+    status?: 'open' | 'closed' | 'hidden' | 'archived';
+    publishedAt?: string;
+    postedDate?: string;
     isPublished?: boolean;
   }) {
     return request<{ success: boolean; message: string; data: { career: any } }>('/careers', {
@@ -435,6 +437,15 @@ export const applicantsApi = {
     motivationLetterUrl?: string;
     motivationLetterFileName?: string;
     motivationLetterFileData?: string;
+    supportingDocuments?: Array<{
+      id: string;
+      category: 'degree' | 'certificate' | 'work_experience' | 'recommendation' | 'id_copy' | 'other';
+      label?: string;
+      fileName: string;
+      fileData?: string;
+      fileType?: string;
+      fileSize?: number;
+    }>;
   }) {
     return request<{
       success: boolean;
@@ -468,7 +479,24 @@ export const applicantsApi = {
     return request<{ success: boolean; data: { applicant: any } }>(`/applicants/${id}`);
   },
 
-  async update(id: string, data: { status?: string; rating?: number; notes?: string; comment?: string }) {
+  async update(
+    id: string,
+    data: {
+      status?: string;
+      rating?: number;
+      notes?: string;
+      comment?: string;
+      supportingDocuments?: Array<{
+        id: string;
+        category: 'degree' | 'certificate' | 'work_experience' | 'recommendation' | 'id_copy' | 'other';
+        label?: string;
+        fileName: string;
+        fileData?: string;
+        fileType?: string;
+        fileSize?: number;
+      }>;
+    }
+  ) {
     return request<{ success: boolean; message: string; data: { applicant: any } }>(`/applicants/${id}`, {
       method: 'PUT',
       body: JSON.stringify(data),
