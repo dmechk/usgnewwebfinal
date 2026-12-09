@@ -484,8 +484,19 @@ export const UserManagementDashboard: React.FC<UserManagementDashboardProps> = (
   // Audit logs state
   const [auditLogs, setAuditLogs] = useState<any[]>([]);
   const [auditLoading, setAuditLoading] = useState(false);
+  const [auditError, setAuditError] = useState<string | null>(null);
   const [auditPage, setAuditPage] = useState(1);
   const [auditTotalPages, setAuditTotalPages] = useState(1);
+  const [auditTotalCount, setAuditTotalCount] = useState(0);
+  const [auditSearch, setAuditSearch] = useState('');
+  const [auditActionFilter, setAuditActionFilter] = useState('ALL');
+  const [auditResourceFilter, setAuditResourceFilter] = useState('ALL');
+  const [auditOutcomeFilter, setAuditOutcomeFilter] = useState('ALL');
+  const [auditFacets, setAuditFacets] = useState<{
+    actions: string[];
+    resourceTypes: string[];
+    roles: string[];
+  }>({ actions: [], resourceTypes: [], roles: [] });
 
   // Clear toast notifications after 5 seconds
   useEffect(() => {
@@ -599,18 +610,38 @@ export const UserManagementDashboard: React.FC<UserManagementDashboardProps> = (
   // Fetch Audit Logs from Backend MongoDB API
   const fetchAuditLogs = useCallback(async () => {
     setAuditLoading(true);
+    setAuditError(null);
     try {
-      const res = await auditApi.list({ page: auditPage, limit: 15 });
+      const res = await auditApi.list({
+        page: auditPage,
+        limit: 15,
+        action: auditActionFilter,
+        resourceType: auditResourceFilter,
+        outcome: auditOutcomeFilter,
+        search: auditSearch,
+      });
       if (res.success && res.data) {
         setAuditLogs(res.data.logs || []);
         setAuditTotalPages(res.data.pagination?.pages || 1);
+        setAuditTotalCount(res.data.pagination?.total || 0);
+        if (res.data.filters) {
+          setAuditFacets(res.data.filters);
+        }
       }
-    } catch (err) {
+    } catch (err: any) {
+      const msg = err?.message || 'Unable to load security audit logs.';
       console.error('Failed to load audit logs:', err);
+      if (msg.toLowerCase().includes('forbidden') || err?.status === 403) {
+        setAuditError('Permission notice: Security Audit Trail requires IT Admin, Media Admin, Loan Officer, or Managing Director authorization.');
+      } else if (msg.toLowerCase().includes('unauthorized') || err?.status === 401) {
+        setAuditError('Authentication required: Please log in to view live Security Audit Trail logs.');
+      } else {
+        setAuditError(msg);
+      }
     } finally {
       setAuditLoading(false);
     }
-  }, [auditPage]);
+  }, [auditPage, auditActionFilter, auditResourceFilter, auditOutcomeFilter, auditSearch]);
 
   useEffect(() => {
     if (subTab === 'users') {
@@ -1634,24 +1665,92 @@ export const UserManagementDashboard: React.FC<UserManagementDashboardProps> = (
       ) : (
         /* Security Audit Log View */
         <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
-          <div className="p-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+          <div className="p-4 bg-slate-50 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <h3 className="font-bold text-slate-900 text-sm">
-                Administrative &amp; Security Audit Trail
+              <h3 className="font-bold text-slate-900 text-sm flex items-center gap-2">
+                <span>Administrative &amp; Security Audit Trail</span>
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-800">
+                  {auditTotalCount} events
+                </span>
               </h3>
               <p className="text-xs text-slate-500">
-                Immutable activity records stored in MongoDB (logins, account creations, role modifications)
+                Immutable activity records stored in MongoDB (logins, user accounts, role updates, settings, careers &amp; inquiries)
               </p>
             </div>
             <button
               type="button"
               onClick={fetchAuditLogs}
-              className="p-2 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center gap-1.5"
+              className="px-3 py-2 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center gap-1.5 cursor-pointer self-start sm:self-auto"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${auditLoading ? 'animate-spin' : ''}`} />
               <span>Refresh Logs</span>
             </button>
           </div>
+
+          {/* Search & Filters */}
+          <div className="p-3 bg-white border-b border-slate-100 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
+              <input
+                type="text"
+                value={auditSearch}
+                onChange={(e) => {
+                  setAuditSearch(e.target.value);
+                  setAuditPage(1);
+                }}
+                placeholder="Search actor, email, action, IP..."
+                className="w-full pl-8 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+
+            <select
+              value={auditActionFilter}
+              onChange={(e) => {
+                setAuditActionFilter(e.target.value);
+                setAuditPage(1);
+              }}
+              className="px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            >
+              <option value="ALL">All Actions</option>
+              {auditFacets.actions.map((act) => (
+                <option key={act} value={act}>{act}</option>
+              ))}
+            </select>
+
+            <select
+              value={auditResourceFilter}
+              onChange={(e) => {
+                setAuditResourceFilter(e.target.value);
+                setAuditPage(1);
+              }}
+              className="px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            >
+              <option value="ALL">All Resources</option>
+              {auditFacets.resourceTypes.map((resType) => (
+                <option key={resType} value={resType}>{resType}</option>
+              ))}
+            </select>
+
+            <select
+              value={auditOutcomeFilter}
+              onChange={(e) => {
+                setAuditOutcomeFilter(e.target.value);
+                setAuditPage(1);
+              }}
+              className="px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            >
+              <option value="ALL">All Outcomes</option>
+              <option value="SUCCESS">SUCCESS</option>
+              <option value="FAILURE">FAILURE</option>
+            </select>
+          </div>
+
+          {auditError && (
+            <div className="m-4 p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
+              <span>{auditError}</span>
+            </div>
+          )}
 
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
@@ -1661,6 +1760,7 @@ export const UserManagementDashboard: React.FC<UserManagementDashboardProps> = (
                   <th className="py-2.5 px-4">Actor</th>
                   <th className="py-2.5 px-4">Action</th>
                   <th className="py-2.5 px-4">Target Resource</th>
+                  <th className="py-2.5 px-4">Details</th>
                   <th className="py-2.5 px-4">Outcome</th>
                   <th className="py-2.5 px-4">IP Address</th>
                 </tr>
@@ -1668,19 +1768,24 @@ export const UserManagementDashboard: React.FC<UserManagementDashboardProps> = (
               <tbody className="divide-y divide-slate-100">
                 {auditLoading ? (
                   <tr>
-                    <td colSpan={6} className="py-8 text-center text-slate-400">
+                    <td colSpan={7} className="py-8 text-center text-slate-400">
                       <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-1 text-blue-500" />
                       <span>Loading audit records...</span>
                     </td>
                   </tr>
                 ) : auditLogs.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="py-8 text-center text-slate-400">
-                      No audit logs recorded yet.
+                    <td colSpan={7} className="py-8 text-center text-slate-400">
+                      No matching audit logs found.
                     </td>
                   </tr>
                 ) : (
-                  auditLogs.map((log) => (
+                  auditLogs.map((log) => {
+                    const detailEntries =
+                      log.details && typeof log.details === 'object'
+                        ? Object.entries(log.details).filter(([, v]) => v !== undefined && v !== null && v !== '')
+                        : [];
+                    return (
                     <tr key={log.id} className="hover:bg-slate-50/50">
                       <td className="py-2.5 px-4 font-mono text-slate-500 whitespace-nowrap">
                         {log.createdAt ? new Date(log.createdAt).toLocaleString() : '-'}
@@ -1689,7 +1794,8 @@ export const UserManagementDashboard: React.FC<UserManagementDashboardProps> = (
                         <div className="font-semibold text-slate-900">
                           {log.actor?.name || log.actorEmail || 'System'}
                         </div>
-                        <div className="text-[10px] text-slate-400">
+                        <div className="text-[10px] text-slate-500">
+                          {(log.actor?.email && log.actor?.name !== log.actor?.email ? `${log.actor.email} · ` : '')}
                           {log.actor?.role || log.actorRole || '-'}
                         </div>
                       </td>
@@ -1702,8 +1808,20 @@ export const UserManagementDashboard: React.FC<UserManagementDashboardProps> = (
                         <span className="font-medium">{log.resourceType}</span>
                         {log.resourceId && (
                           <span className="text-slate-400 font-mono text-[10px] ml-1">
-                            ({log.resourceId.slice(-6)})
+                            ({String(log.resourceId).slice(-6)})
                           </span>
+                        )}
+                      </td>
+                      <td className="py-2.5 px-4 text-[11px] text-slate-600 max-w-[240px]">
+                        {detailEntries.length > 0 ? (
+                          <div className="truncate" title={detailEntries.map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(', ') : String(v)}`).join(' · ')}>
+                            {detailEntries
+                              .slice(0, 2)
+                              .map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(', ') : String(v)}`)
+                              .join(' · ')}
+                          </div>
+                        ) : (
+                          <span className="text-slate-300">—</span>
                         )}
                       </td>
                       <td className="py-2.5 px-4">
@@ -1720,11 +1838,41 @@ export const UserManagementDashboard: React.FC<UserManagementDashboardProps> = (
                         {log.ipAddress || '-'}
                       </td>
                     </tr>
-                  ))
+                    );
+                  })
                 )}
               </tbody>
             </table>
           </div>
+
+          {/* Pagination Footer */}
+          {auditTotalPages > 1 && (
+            <div className="p-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between text-xs text-slate-600">
+              <span>
+                Page <strong>{auditPage}</strong> of <strong>{auditTotalPages}</strong> ({auditTotalCount} total records)
+              </span>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={auditPage <= 1 || auditLoading}
+                  onClick={() => setAuditPage((p) => Math.max(1, p - 1))}
+                  className="px-2.5 py-1 bg-white border border-slate-200 rounded-lg font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-40 flex items-center gap-1 cursor-pointer"
+                >
+                  <ChevronLeft className="w-3.5 h-3.5" />
+                  <span>Prev</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={auditPage >= auditTotalPages || auditLoading}
+                  onClick={() => setAuditPage((p) => Math.min(auditTotalPages, p + 1))}
+                  className="px-2.5 py-1 bg-white border border-slate-200 rounded-lg font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-40 flex items-center gap-1 cursor-pointer"
+                >
+                  <span>Next</span>
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       )}
 

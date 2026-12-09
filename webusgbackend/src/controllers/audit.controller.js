@@ -13,6 +13,7 @@ async function getAuditLogs(req, res, next) {
       resourceType,
       resourceId,
       outcome,
+      search,
     } = req.query;
 
     const data = await listAuditLogs({
@@ -23,6 +24,7 @@ async function getAuditLogs(req, res, next) {
       resourceType,
       resourceId,
       outcome,
+      search,
     });
 
     return res.status(StatusCodes.OK).json({

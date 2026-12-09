@@ -124,6 +124,7 @@ const ROLE_PERMISSIONS = Object.freeze({
     PERMISSIONS.NEWS_PUBLISH,
     PERMISSIONS.USERS_READ,
     PERMISSIONS.USERS_MANAGE,
+    PERMISSIONS.AUDIT_READ,
   ],
 
   // HR admin – can manage applicants but NOT gallery/news creation
@@ -156,6 +157,7 @@ const ROLE_PERMISSIONS = Object.freeze({
     PERMISSIONS.REPORTS_CAREERS,
     PERMISSIONS.REPORTS_OVERVIEW,
     PERMISSIONS.APPLICANTS_READ,
+    PERMISSIONS.AUDIT_READ,
   ],
 
   // Loan officer – keep existing full permissions for now (can be refined later)

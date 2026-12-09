@@ -1,6 +1,7 @@
 'use strict';
 
 const AuditLog = require('../models/AuditLog');
+require('../models/User');
 const { extractClientIp } = require('../utils/ip');
 
 /**
@@ -83,26 +84,85 @@ async function listAuditLogs({
   resourceType,
   resourceId,
   outcome,
+  search,
 } = {}) {
   const filter = {};
 
-  if (action) filter.action = action;
-  if (actorRole) filter.actorRole = actorRole;
-  if (resourceType) filter.resourceType = resourceType;
+  if (action && action !== 'ALL') filter.action = action;
+  if (actorRole && actorRole !== 'ALL') filter.actorRole = actorRole;
+  if (resourceType && resourceType !== 'ALL') filter.resourceType = resourceType;
   if (resourceId) filter.resourceId = String(resourceId);
-  if (outcome) filter.outcome = outcome;
+  if (outcome && outcome !== 'ALL') filter.outcome = outcome;
+
+  if (search && String(search).trim()) {
+    const safeRegex = new RegExp(
+      String(search).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'),
+      'i'
+    );
+    filter.$or = [
+      { actorEmail: safeRegex },
+      { actorRole: safeRegex },
+      { action: safeRegex },
+      { resourceType: safeRegex },
+      { resourceId: safeRegex },
+      { ipAddress: safeRegex },
+      { 'details.email': safeRegex },
+      { 'details.name': safeRegex },
+      { 'details.title': safeRegex },
+      { 'details.reason': safeRegex },
+      { 'details.section': safeRegex },
+    ];
+  }
 
   const pageNum = Math.max(1, parseInt(page, 10) || 1);
   const limitNum = Math.min(100, Math.max(1, parseInt(limit, 10) || 20));
   const skip = (pageNum - 1) * limitNum;
 
-  const [logs, total] = await Promise.all([
-    AuditLog.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limitNum),
+  const [rawLogs, total, distinctActions, distinctResources, distinctRoles] = await Promise.all([
+    AuditLog.find(filter)
+      .populate('actorId', 'name email role')
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limitNum),
     AuditLog.countDocuments(filter),
+    AuditLog.distinct('action'),
+    AuditLog.distinct('resourceType'),
+    AuditLog.distinct('actorRole'),
   ]);
+
+  const logs = rawLogs.map((doc) => {
+    const obj = doc.toJSON();
+    const populatedActor =
+      doc.actorId && typeof doc.actorId === 'object' && doc.actorId.name
+        ? {
+            id: String(doc.actorId._id || doc.actorId.id),
+            name: doc.actorId.name,
+            email: doc.actorId.email || obj.actorEmail || '',
+            role: doc.actorId.role || obj.actorRole || '',
+          }
+        : null;
+
+    return {
+      ...obj,
+      actorId: populatedActor ? populatedActor.id : obj.actorId,
+      actor: populatedActor || (obj.actorEmail || obj.actorRole
+        ? {
+            id: obj.actorId ? String(obj.actorId) : '',
+            name: obj.actorEmail || 'System',
+            email: obj.actorEmail || '',
+            role: obj.actorRole || '',
+          }
+        : null),
+    };
+  });
 
   return {
     logs,
+    filters: {
+      actions: (distinctActions || []).filter(Boolean).sort(),
+      resourceTypes: (distinctResources || []).filter(Boolean).sort(),
+      roles: (distinctRoles || []).filter(Boolean).sort(),
+    },
     pagination: {
       total,
       page: pageNum,

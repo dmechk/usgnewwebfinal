@@ -3,6 +3,7 @@
 const { StatusCodes } = require('http-status-codes');
 const SiteSettings = require('../models/SiteSettings');
 const AppError = require('../utils/appError');
+const { logAudit } = require('../services/audit.service');
 
 /**
  * GET /api/settings
@@ -75,6 +76,15 @@ async function updateSettings(req, res, next) {
       { returnDocument: 'after', upsert: true, runValidators: false }
     );
 
+    await logAudit({
+      actor: req.user,
+      action: 'SETTINGS_UPDATED',
+      resourceType: 'SiteSettings',
+      resourceId: settings ? String(settings._id) : 'global',
+      details: { sections: Object.keys(updates).filter((k) => k !== 'updatedBy') },
+      req,
+    });
+
     return res.status(StatusCodes.OK).json({
       success: true,
       message: 'Settings updated successfully',
@@ -136,6 +146,15 @@ async function updateSettingsSection(req, res, next) {
       { $set: update },
       { returnDocument: 'after', upsert: true, runValidators: false }
     );
+
+    await logAudit({
+      actor: req.user,
+      action: 'SETTINGS_SECTION_UPDATED',
+      resourceType: 'SiteSettings',
+      resourceId: settings ? String(settings._id) : 'global',
+      details: { section },
+      req,
+    });
 
     return res.status(StatusCodes.OK).json({
       success: true,

@@ -585,13 +585,23 @@ export const reportsApi = {
 
 // 8. Audit Logs Service
 export const auditApi = {
-  async list(params?: { page?: number; limit?: number; action?: string; actorRole?: string; outcome?: string }) {
+  async list(params?: {
+    page?: number;
+    limit?: number;
+    action?: string;
+    actorRole?: string;
+    resourceType?: string;
+    outcome?: string;
+    search?: string;
+  }) {
     const searchParams = new URLSearchParams();
     if (params?.page) searchParams.set('page', String(params.page));
     if (params?.limit) searchParams.set('limit', String(params.limit));
-    if (params?.action) searchParams.set('action', params.action);
-    if (params?.actorRole) searchParams.set('actorRole', params.actorRole);
-    if (params?.outcome) searchParams.set('outcome', params.outcome);
+    if (params?.action && params.action !== 'ALL') searchParams.set('action', params.action);
+    if (params?.actorRole && params.actorRole !== 'ALL') searchParams.set('actorRole', params.actorRole);
+    if (params?.resourceType && params.resourceType !== 'ALL') searchParams.set('resourceType', params.resourceType);
+    if (params?.outcome && params.outcome !== 'ALL') searchParams.set('outcome', params.outcome);
+    if (params?.search && params.search.trim()) searchParams.set('search', params.search.trim());
 
     const qs = searchParams.toString() ? `?${searchParams.toString()}` : '';
     return request<{
@@ -599,15 +609,23 @@ export const auditApi = {
       data: {
         logs: Array<{
           id: string;
-          actor: { id: string; name: string; email: string; role: string };
+          actor?: { id: string; name: string; email: string; role: string } | null;
+          actorEmail?: string | null;
+          actorRole?: string | null;
           action: string;
           resourceType: string;
-          resourceId?: string;
+          resourceId?: string | null;
           details?: any;
           outcome: 'SUCCESS' | 'FAILURE';
-          ipAddress?: string;
+          ipAddress?: string | null;
+          userAgent?: string | null;
           createdAt: string;
         }>;
+        filters?: {
+          actions: string[];
+          resourceTypes: string[];
+          roles: string[];
+        };
         pagination: { total: number; page: number; limit: number; pages: number };
       };
     }>(`/audit-logs${qs}`);
