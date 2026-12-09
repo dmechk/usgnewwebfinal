@@ -495,12 +495,12 @@ export const Header: React.FC<HeaderProps> = ({
           className="flex items-center gap-2.5 sm:gap-3.5 group cursor-pointer shrink-0 text-left py-0.5"
           title="UBUMWE SACCO GAKENKE - Home"
         >
-          {/* Circle logo badge — bold, sharp, and clearly visible */}
-          <div className="relative shrink-0 rounded-full overflow-hidden border-2 sm:border-[2.5px] border-emerald-600/30 shadow-md bg-white z-20 group-hover:scale-105 group-hover:shadow-lg p-0.5 w-12 h-12 sm:w-14 sm:h-14 lg:w-16 lg:h-16 transition-transform duration-200">
+          {/* Circle logo — clean borderless display preserving true crest colors */}
+          <div className="relative shrink-0 rounded-full overflow-hidden shadow-sm bg-white z-20 group-hover:scale-105 group-hover:shadow-md p-0 w-12 h-12 sm:w-14 sm:h-14 lg:w-16 lg:h-16 transition-transform duration-200 flex items-center justify-center">
             <img
               src={systemImages?.saccoLogo || defaultLogo}
               alt="UBUMWE SACCO GAKENKE Logo"
-              className="w-full h-full object-contain select-none transition-transform duration-300 group-hover:scale-105"
+              className="w-full h-full object-contain object-center select-none transition-transform duration-300 group-hover:scale-105"
               onError={(e) => {
                 const target = e.currentTarget;
                 if (target.src !== defaultLogo) {
