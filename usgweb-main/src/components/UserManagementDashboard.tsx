@@ -32,6 +32,7 @@ import {
   Filter,
 } from 'lucide-react';
 import { usersApi, auditApi, SystemUser } from '../services/api';
+import { useDropdownGroup } from '../utils/dropdownOptions';
 
 
 const SEED_FALLBACK_USERS: SystemUser[] = [
@@ -402,6 +403,7 @@ export const UserManagementDashboard: React.FC<UserManagementDashboardProps> = (
   const [users, setUsers] = useState<SystemUser[]>(() => {
     return getMergedStaffUsers().slice(0, 25);
   });
+  const departmentOptions = useDropdownGroup('departments');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
@@ -1821,15 +1823,12 @@ export const UserManagementDashboard: React.FC<UserManagementDashboardProps> = (
                     onChange={(e) => setCreateForm({ ...createForm, department: e.target.value })}
                     className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 focus:bg-white focus:ring-2 focus:ring-blue-500"
                   >
-                    <option value="Information Technology">Information Technology</option>
-                    <option value="Human Resources">Human Resources</option>
-                    <option value="Finance & Administration">Finance &amp; Administration (DAF)</option>
-                    <option value="Executive Management">Executive Management (MD)</option>
-                    <option value="Media & Communications">Media &amp; Communications</option>
-                    <option value="Credit & Loans">Credit &amp; Loans</option>
-                    <option value="Credit & Microfinance Operations">Credit &amp; Microfinance Operations</option>
-                    <option value="Operations & Branches">Operations &amp; Branches</option>
-                    <option value="Audit & Governance">Audit &amp; Governance</option>
+                    {departmentOptions.map((dept) => (
+                      <option key={dept.id} value={dept.key}>{dept.labelEn}</option>
+                    ))}
+                    {createForm.department && !departmentOptions.some((d) => d.key === createForm.department) && (
+                      <option value={createForm.department}>{createForm.department}</option>
+                    )}
                   </select>
                 </div>
               </div>
@@ -2146,12 +2145,18 @@ export const UserManagementDashboard: React.FC<UserManagementDashboardProps> = (
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">Department</label>
-                  <input
-                    type="text"
+                  <select
                     value={editForm.department}
                     onChange={(e) => setEditForm({ ...editForm, department: e.target.value })}
                     className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900"
-                  />
+                  >
+                    {departmentOptions.map((dept) => (
+                      <option key={dept.id} value={dept.key}>{dept.labelEn}</option>
+                    ))}
+                    {editForm.department && !departmentOptions.some((d) => d.key === editForm.department) && (
+                      <option value={editForm.department}>{editForm.department}</option>
+                    )}
+                  </select>
                 </div>
               </div>
 

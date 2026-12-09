@@ -93,9 +93,16 @@ export const AboutUs: React.FC<AboutUsProps> = ({
         ? "Abo Turibo · UBUMWE SACCO GAKENKE"
         : "About Us · UBUMWE SACCO GAKENKE";
 
+  const activeMembersEn = (saccoInfo.activeMembers ?? 18640).toLocaleString('en-US');
+  const activeMembersFr = (saccoInfo.activeMembers ?? 18640).toLocaleString('fr-FR');
+  const sectorsCount = saccoInfo.sectorsCovered ?? 19;
+  const branchesCount = saccoInfo.branchesCount ?? 19;
+  const subBranchesCount = saccoInfo.subBranchesCount ?? 3;
+  const yearFounded = saccoInfo.yearFounded || 2011;
+
   const subtitle =
     currentLang === 'fr'
-      ? "Une coopérative d'épargne et de crédit agréée au Rwanda, au service de plus de 18 600 membres dans les 19 secteurs du district de Gakenke."
+      ? `Une coopérative d'épargne et de crédit agréée au Rwanda, au service de plus de ${activeMembersFr} membres dans les ${sectorsCount} secteurs du district de Gakenke.`
       : currentLang === 'rw'
         ? aboutContent.subtitleRw
         : aboutContent.subtitleEn;
@@ -116,7 +123,7 @@ export const AboutUs: React.FC<AboutUsProps> = ({
 
   const storyP2 =
     currentLang === 'fr'
-      ? "Aujourd'hui, nous exploitons un réseau de 6 agences et postes avancés, offrant des services bancaires numériques 24h/24 via USSD *541# et soutenant l'autonomie économique locale."
+      ? `Aujourd'hui, nous exploitons un réseau de ${branchesCount} agences${subBranchesCount > 0 ? ` et ${subBranchesCount} sous-agences` : ''}, offrant des services bancaires numériques 24h/24 via USSD ${saccoInfo.ussdCode || '*541#'} et soutenant l'autonomie économique locale.`
       : currentLang === 'rw'
         ? aboutContent.storyP2Rw
         : aboutContent.storyP2En;
@@ -283,7 +290,7 @@ export const AboutUs: React.FC<AboutUsProps> = ({
               </p>
             </div>
             <div className="mt-4 pt-3 border-t border-slate-200/60 text-[11px] font-semibold text-emerald-700">
-              UBUMWE SACCO · Est. 2011
+              UBUMWE SACCO · Est. {yearFounded}
             </div>
           </div>
 
@@ -342,14 +349,14 @@ export const AboutUs: React.FC<AboutUsProps> = ({
               </h3>
               <p className="text-xs text-slate-600 leading-relaxed">
                 {currentLang === 'fr'
-                  ? "Agréé par la Banque Nationale du Rwanda (BNR) et RICA. Plus de 9 800 membres actifs servis à travers nos guichets avec audit régulier."
+                  ? `Agréé par la Banque Nationale du Rwanda (BNR) et la RCA. Plus de ${activeMembersFr} membres actifs servis à travers nos ${branchesCount} agences avec audit régulier.`
                   : currentLang === 'rw'
-                    ? "Koperative yemewe na BNR na RICA. Abanyamuryango basaga 9,800 bakorerwa ubuvugizi n'ubufatanye mu gihugu hose."
-                    : 'Full regulatory compliance with BNR & RICA licensing, servicing over 9,800 active cooperative members across multiple sector branches.'}
+                    ? `Koperative yemewe na BNR na RCA. Abanyamuryango basaga ${activeMembersEn} bakorerwa mu mashami ${branchesCount} kandi bagenzurwa buri gihe.`
+                    : `Full regulatory compliance with BNR & RCA licensing, servicing over ${activeMembersEn} active cooperative members across ${branchesCount} sector branches.`}
               </p>
             </div>
             <div className="mt-4 pt-3 border-t border-slate-200/60 text-[11px] font-semibold text-emerald-700">
-              BNR / RICA Verified
+              BNR / RCA Verified
             </div>
           </div>
         </div>

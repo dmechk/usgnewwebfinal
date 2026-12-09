@@ -4,6 +4,7 @@ import {
   Sparkles, Clock, DollarSign, ArrowRight
 } from 'lucide-react';
 import type { JobPosting } from '../types';
+import { getCareerStatusInfo } from '../utils/careerStatus';
 
 interface JobDetailsPageProps {
   job: JobPosting | null;
@@ -31,7 +32,8 @@ export const JobDetailsPage: React.FC<JobDetailsPageProps> = ({
     );
   }
 
-  const isClosed = job.status === 'closed';
+  const statusInfo = getCareerStatusInfo(job);
+  const isClosed = statusInfo.isClosed;
 
   const jobTitle = currentLang === 'fr'
     ? job.titleFr || job.titleEn
@@ -101,7 +103,11 @@ export const JobDetailsPage: React.FC<JobDetailsPageProps> = ({
                 : 'bg-emerald-100 text-emerald-700'
             }`}>
               {!isClosed && <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />}
-              {isClosed ? 'Position Closed' : 'Now Hiring'}
+              {statusInfo.reason === 'deadline_reached'
+                ? 'Closed · Deadline Reached'
+                : isClosed
+                  ? 'Position Closed'
+                  : 'Now Hiring'}
             </span>
             <span className="text-xs text-slate-400 font-semibold">{department}</span>
           </div>
@@ -194,7 +200,11 @@ export const JobDetailsPage: React.FC<JobDetailsPageProps> = ({
 
         {isClosed && (
           <div className="bg-slate-100 rounded-3xl p-8 text-center">
-            <p className="text-slate-500 font-semibold">This position is no longer accepting applications.</p>
+            <p className="text-slate-600 font-semibold">
+              {statusInfo.reason === 'deadline_reached'
+                ? `Applications for this position closed when the deadline (${deadlineDate}) was reached.`
+                : 'This position is no longer accepting applications.'}
+            </p>
             <button onClick={onBack} className="mt-4 px-6 py-2.5 bg-slate-800 text-white rounded-xl font-bold text-sm cursor-pointer">
               View Other Vacancies
             </button>

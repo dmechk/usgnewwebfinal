@@ -17,7 +17,7 @@ export interface ThemeOption {
 
 export interface SaccoProduct {
   id: string;
-  category: 'savings' | 'loans' | 'digital';
+  category: string; // default keys: 'savings' | 'loans' | 'digital'
   titleEn: string;
   titleRw: string;
   titleFr?: string;
@@ -71,7 +71,7 @@ export interface Announcement {
   titleRw: string;
   titleFr?: string;
   date: string;
-  category: 'agm' | 'dividend' | 'loan_window' | 'notice';
+  category: string; // default keys: 'agm' | 'dividend' | 'loan_window' | 'notice'
   summaryEn: string;
   summaryRw: string;
   summaryFr?: string;
@@ -103,7 +103,7 @@ export interface InstitutionMoment {
   titleRw: string;
   titleFr?: string;
   date: string;
-  category: 'agm_dividend' | 'award' | 'community' | 'branch_opening' | 'training';
+  category: string; // default keys: 'agm_dividend' | 'award' | 'community' | 'branch_opening' | 'training'
   imageUrl: string;
   additionalImages?: string[];
   captionEn: string;
@@ -162,6 +162,7 @@ export interface SaccoContactInfo {
   ussdCode: string;
   operatingHoursEn: string;
   operatingHoursRw: string;
+  operatingHoursFr?: string;
   weekdayHours?: string;
   saturdayHours?: string;
   sundayHours?: string;
@@ -481,6 +482,31 @@ export interface EmployeeOfTheYear {
   imageUrl: string;
   active: boolean;
 }
+
+export type DropdownGroupKey =
+  | 'productCategories'
+  | 'announcementCategories'
+  | 'momentCategories'
+  | 'leaderCategories'
+  | 'inquiryTopics'
+  | 'sectors'
+  | 'departments'
+  | 'educationLevels'
+  | 'aiCategories';
+
+export interface DropdownOptionItem {
+  id: string;
+  key: string;
+  labelEn: string;
+  labelRw?: string;
+  labelFr?: string;
+  description?: string;
+  color?: string;
+  active?: boolean;
+}
+
+export type DropdownOptionsConfig = Record<DropdownGroupKey, DropdownOptionItem[]>;
+
 
 
 

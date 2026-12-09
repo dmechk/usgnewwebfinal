@@ -49,6 +49,7 @@ async function updateSettings(req, res, next) {
       'homeVideos',
       'employmentTypes',
       'qualifications',
+      'dropdownOptions',
       'themeColor',
       'aiConfig',
     ];
@@ -110,6 +111,7 @@ async function updateSettingsSection(req, res, next) {
       'homeVideos',
       'employmentTypes',
       'qualifications',
+      'dropdownOptions',
       'themeColor',
       'aiConfig',
     ];

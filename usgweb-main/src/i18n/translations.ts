@@ -19,7 +19,7 @@ export const TRANSLATIONS = {
       subheading: "A community-owned financial cooperative uniting 18,600+ farmers, traders, educators, and households. Secure savings, transparent micro-credit, and seamless 24/7 Mobile Money banking across 19 sectors.",
       ctaJoin: "Open Member Account",
       ctaCalculator: "Calculate Loan Repayment",
-      ctaMomo: "Mobile Banking (*182#)",
+      ctaMomo: "Mobile Banking (*541#)",
       badgeDividend: "Annual Dividend",
       badgeApproval: "48-Hour Loan Approval",
       badgeMembers: "18,600+ Proud Members",

@@ -19,9 +19,9 @@ const VERIFIED_INSTITUTION_PROFILE = {
   officialPhone: '0786422080',
   whatsapp: '+250 786 422 080',
   ussdCode: '*541#',
-  regulatoryLicenses: 'Licensed & Supervised by the National Bank of Rwanda (BNR) and Rwanda Cooperative Agency (RCA). RCA Registration No: RCA/COOP/042/2011; License: RCA-MF-2012-088.',
+  regulatoryLicenses: 'Licensed & Supervised by the National Bank of Rwanda (BNR) and Rwanda Cooperative Agency (RCA).',
   operatingHours: 'Monday - Friday: 8:00 AM - 5:00 PM | Saturday: 8:00 AM - 1:00 PM | Sunday: Closed (USSD digital banking 24/7)',
-  branchesCoverage: '19 Outposts / Branches covering all 19 Sectors of Gakenke District (Busengo, Coko, Cyabingo, Gakenke, Gashenyi, Mugunga, Janja, Kamubuga, Karambo, Kivuruga, Mataba, Minazi, Muhondo, Muyongwe, Muzo, Nemba, Ruli, Rusasa, Rushashi) plus 3 Sub-Branches.',
+  branchesCoverage: '19 Outposts / Branches covering all 19 Sectors of Gakenke District (Busengo, Coko, Cyabingo, Gakenke, Gashenyi, Mugunga, Janja, Kamubuga, Karambo, Kivuruga, Mataba, Minazi, Muhondo, Muyongwe, Muzo, Nemba, Ruli, Rusasa, Rushashi).',
   servicesSummary: 'Savings accounts (regular, agricultural, youth, solidarity group), Credit and Microfinance loans (agricultural seasonal loans, SME/business development, school fees, emergency loans), USSD Mobile Banking (*541#), and dividend distribution.',
 };
 
@@ -75,6 +75,7 @@ async function retrieveVerifiedContext(userQuery, language = 'en') {
 
   const contextPieces = [];
   const sourcesUsed = [];
+  let liveProfile = { ...VERIFIED_INSTITUTION_PROFILE };
 
   try {
     // 1. Check FAQs
@@ -139,10 +140,30 @@ async function retrieveVerifiedContext(userQuery, language = 'en') {
     try {
       const settings = await SiteSettings.findOne({ key: 'global' }).lean();
       if (settings) {
+        const branchList = Array.isArray(settings.branches) ? settings.branches : [];
+        const liveBranchesCount = branchList.length > 0 ? branchList.length : (settings.saccoInfo?.branchesCount || 19);
+        const liveSubBranchesCount = branchList.length > 0
+          ? branchList.reduce((sum, b) => sum + (Array.isArray(b.subBranches) ? b.subBranches.length : 0), 0)
+          : (settings.saccoInfo?.subBranchesCount || 0);
+
         if (settings.saccoInfo) {
           const info = settings.saccoInfo;
+          liveProfile = {
+            ...liveProfile,
+            name: info.name || liveProfile.name,
+            headquarters: info.headquarters || liveProfile.headquarters,
+            officialEmail: info.email || liveProfile.officialEmail,
+            officialPhone: info.phone || liveProfile.officialPhone,
+            whatsapp: info.whatsapp ? `+${String(info.whatsapp).replace(/^\+/, '')}` : liveProfile.whatsapp,
+            ussdCode: info.ussdCode || liveProfile.ussdCode,
+            operatingHours: info.operatingHoursEn || liveProfile.operatingHours,
+            regulatoryLicenses: info.rcaRegistration
+              ? `${liveProfile.regulatoryLicenses} RCA Registration: ${info.rcaRegistration}.`
+              : liveProfile.regulatoryLicenses,
+            branchesCoverage: `${liveBranchesCount} Branches${liveSubBranchesCount > 0 ? ` and ${liveSubBranchesCount} Sub-Branches` : ''} across ${info.sectorsCovered || 19} sectors of Gakenke District.`,
+          };
           contextPieces.push(
-            `[Official SACCO Contact & Hours]: Headquarters: ${info.headquarters || VERIFIED_INSTITUTION_PROFILE.headquarters}. Official Email: ${info.email || VERIFIED_INSTITUTION_PROFILE.officialEmail}. Phone: ${info.phone || VERIFIED_INSTITUTION_PROFILE.officialPhone}. WhatsApp: ${info.whatsapp || VERIFIED_INSTITUTION_PROFILE.whatsapp}. USSD code: ${info.ussdCode || VERIFIED_INSTITUTION_PROFILE.ussdCode}. Operating hours: ${info.operatingHoursEn || VERIFIED_INSTITUTION_PROFILE.operatingHours}. Branches count: ${info.branchesCount || 19}.`
+            `[Official SACCO Contact & Hours]: Headquarters: ${liveProfile.headquarters}. Official Email: ${liveProfile.officialEmail}. Phone: ${liveProfile.officialPhone}. WhatsApp: ${liveProfile.whatsapp}. USSD code: ${liveProfile.ussdCode}. Operating hours: ${liveProfile.operatingHours}. Branches: ${liveBranchesCount}${liveSubBranchesCount > 0 ? ` (${liveSubBranchesCount} Sub-Branches)` : ''}. Founded: ${info.yearFounded || 2011}.`
           );
           sourcesUsed.push('Official SACCO Settings');
         }
@@ -182,9 +203,9 @@ async function retrieveVerifiedContext(userQuery, language = 'en') {
     console.warn('[AI Service] Context retrieval partial error:', err.message);
   }
 
-  // Always include verified institution profile
+  // Always include verified (and live-merged) institution profile
   contextPieces.unshift(
-    `[Verified Institution Identity]: ${VERIFIED_INSTITUTION_PROFILE.name}. Located in ${VERIFIED_INSTITUTION_PROFILE.headquarters}. Official Email: ${VERIFIED_INSTITUTION_PROFILE.officialEmail}. Telephone: ${VERIFIED_INSTITUTION_PROFILE.officialPhone}. USSD Banking: ${VERIFIED_INSTITUTION_PROFILE.ussdCode}. Regulated by: ${VERIFIED_INSTITUTION_PROFILE.regulatoryLicenses}. Branch network: ${VERIFIED_INSTITUTION_PROFILE.branchesCoverage}. Working hours: ${VERIFIED_INSTITUTION_PROFILE.operatingHours}.`
+    `[Verified Institution Identity]: ${liveProfile.name}. Located in ${liveProfile.headquarters}. Official Email: ${liveProfile.officialEmail}. Telephone: ${liveProfile.officialPhone}. USSD Banking: ${liveProfile.ussdCode}. Regulated by: ${liveProfile.regulatoryLicenses}. Branch network: ${liveProfile.branchesCoverage}. Working hours: ${liveProfile.operatingHours}.`
   );
 
   return {

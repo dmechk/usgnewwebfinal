@@ -166,19 +166,6 @@ export const ManagerMessageCard: React.FC<ManagerMessageCardProps> = ({
             </div>
             <h3 className="text-xl sm:text-2xl font-extrabold text-white tracking-tight">{title}</h3>
             <blockquote className="text-sm sm:text-base text-slate-200 leading-relaxed italic border-l-2 border-emerald-500/60 pl-4 py-1">"{body}"</blockquote>
-            <div className="pt-2 flex flex-wrap items-center gap-3 text-xs text-slate-400">
-              <span className="inline-flex items-center gap-1.5 bg-slate-900/60 px-3 py-1 rounded-full border border-slate-700 text-slate-300">
-                <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-                <span>Official Institutional Statement</span>
-              </span>
-              <span className="text-emerald-400 font-medium">
-                {currentLang === 'fr'
-                  ? 'Servant 19 Secteurs de Gakenke'
-                  : currentLang === 'rw'
-                    ? "Dukorera mu Mirenge 19 ya Gakenke"
-                    : 'Serving 19 Sectors of Gakenke'}
-              </span>
-            </div>
           </div>
         </div>
       </div>

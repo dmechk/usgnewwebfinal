@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Language, SaccoProduct } from '../types';
 import { TRANSLATIONS } from '../i18n/translations';
+import { useDropdownGroup, getLocalizedOptionLabel } from '../utils/dropdownOptions';
 import { LoanCalculator } from './LoanCalculator';
 import {
   Coins,
@@ -40,8 +41,9 @@ export const ProductCatalog: React.FC<ProductCatalogProps> = ({
   onSelectProductForAccount,
   onApplyWithCalculation,
 }) => {
-  const [activeTab, setActiveTab] = useState<'all' | 'savings' | 'loans' | 'digital'>('all');
+  const [activeTab, setActiveTab] = useState<string>('all');
   const [showComingSoon, setShowComingSoon] = useState<string | null>(null);
+  const productCategories = useDropdownGroup('productCategories');
   const t = TRANSLATIONS[currentLang];
 
   const filteredProducts = products.filter((p) => {
@@ -103,39 +105,20 @@ export const ProductCatalog: React.FC<ProductCatalogProps> = ({
             >
               {t.products.allTab}
             </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('savings')}
-              className={`px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${
-                activeTab === 'savings'
-                  ? 'bg-emerald-700 text-white shadow-xs'
-                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-              }`}
-            >
-              {t.products.savingsTab}
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('loans')}
-              className={`px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${
-                activeTab === 'loans'
-                  ? 'bg-emerald-700 text-white shadow-xs'
-                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-              }`}
-            >
-              {t.products.loansTab}
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('digital')}
-              className={`px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${
-                activeTab === 'digital'
-                  ? 'bg-emerald-700 text-white shadow-xs'
-                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-              }`}
-            >
-              {t.products.digitalTab}
-            </button>
+            {productCategories.map((cat) => (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => setActiveTab(cat.key)}
+                className={`px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+                  activeTab === cat.key
+                    ? 'bg-emerald-700 text-white shadow-xs'
+                    : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                }`}
+              >
+                {getLocalizedOptionLabel(cat, currentLang, cat.labelEn)}
+              </button>
+            ))}
 
             {/* Admin Direct CRUD Action */}
             {isAdmin && onOpenAdminConsole && (

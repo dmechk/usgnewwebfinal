@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Language, SaccoContactInfo, ContactInquiry } from '../types';
 import { SACCO_INFO } from '../data/saccoData';
 import { inquiryService } from '../services/api';
+import { useDropdownGroup, getLocalizedOptionLabel } from '../utils/dropdownOptions';
 import {
   Phone,
   Mail,
@@ -48,40 +49,12 @@ export const ContactSection: React.FC<ContactSectionProps> = ({
   const [subject, setSubject] = useState('general');
   const [message, setMessage] = useState('');
   const [submittedInquiry, setSubmittedInquiry] = useState<ContactInquiry | null>(null);
+  const inquiryTopics = useDropdownGroup('inquiryTopics');
 
   const getSubjectLabel = (key: string): string => {
-    switch (key) {
-      case 'loan':
-        return currentLang === 'fr'
-          ? 'Demande de Prêt & Conditions'
-          : currentLang === 'rw'
-            ? 'Gusaba Inguzanyo & Amabwiriza'
-            : 'Loan Application & Terms';
-      case 'savings':
-        return currentLang === 'fr'
-          ? 'Épargne & Dépôt à Terme'
-          : currentLang === 'rw'
-            ? "Kuzigama & Konti y'Igihe Kirekire"
-            : 'Fixed Term Deposit & Savings';
-      case 'ussd':
-        return currentLang === 'fr'
-          ? `Support USSD ${saccoInfo.ussdCode} & Banque Mobile`
-          : currentLang === 'rw'
-            ? `Ubufasha bwa USSD ${saccoInfo.ussdCode}`
-            : `USSD ${saccoInfo.ussdCode} & Mobile Banking Support`;
-      case 'leadership':
-        return currentLang === 'fr'
-          ? 'Direction Exécutive (Gérant / Conseil)'
-          : currentLang === 'rw'
-            ? "Kuvugana n'Ubuyobozi Bukuru"
-            : 'Executive Desk (Manager / Board)';
-      default:
-        return currentLang === 'fr'
-          ? 'Demande Générale'
-          : currentLang === 'rw'
-            ? 'Kubaza Amakuru Rusange'
-            : 'General Cooperative Inquiry';
-    }
+    const matched = inquiryTopics.find((t) => t.key === key);
+    if (matched) return getLocalizedOptionLabel(matched, currentLang, matched.labelEn);
+    return key || (currentLang === 'fr' ? 'Demande Générale' : currentLang === 'rw' ? 'Kubaza Amakuru Rusange' : 'General Cooperative Inquiry');
   };
 
   const getMailtoUrl = (inq: ContactInquiry) => {
@@ -128,9 +101,11 @@ export const ContactSection: React.FC<ContactSectionProps> = ({
     setTimeout(() => setCopiedPhone(false), 2000);
   };
 
+  const officialEmail = saccoInfo.email || TARGET_INQUIRY_EMAIL;
+
   const handleCopyInquiryDetails = () => {
     if (!submittedInquiry) return;
-    const text = `UBUMWE SACCO Inquiry\nRecipient: ${TARGET_INQUIRY_EMAIL}\nName: ${submittedInquiry.name}\nEmail: ${submittedInquiry.email}\nPhone: ${submittedInquiry.phone}\nTopic: ${submittedInquiry.subject}\nDate: ${submittedInquiry.createdAt}\n\nMessage:\n${submittedInquiry.message}`;
+    const text = `UBUMWE SACCO Inquiry\nRecipient: ${officialEmail}\nName: ${submittedInquiry.name}\nEmail: ${submittedInquiry.email}\nPhone: ${submittedInquiry.phone}\nTopic: ${submittedInquiry.subject}\nDate: ${submittedInquiry.createdAt}\n\nMessage:\n${submittedInquiry.message}`;
     navigator.clipboard.writeText(text);
     setCopiedDetails(true);
     setTimeout(() => setCopiedDetails(false), 2000);
@@ -153,7 +128,7 @@ export const ContactSection: React.FC<ContactSectionProps> = ({
       message: message.trim(),
       createdAt: nowFormatted,
       date: nowFormatted,
-      recipientEmail: TARGET_INQUIRY_EMAIL,
+      recipientEmail: officialEmail,
     };
 
     let persistedInquiry = newInquiry;
@@ -191,7 +166,7 @@ export const ContactSection: React.FC<ContactSectionProps> = ({
     try {
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 6000);
-      await fetch(`https://formsubmit.co/ajax/${TARGET_INQUIRY_EMAIL}`, {
+      await fetch(`https://formsubmit.co/ajax/${officialEmail}`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -504,7 +479,7 @@ export const ContactSection: React.FC<ContactSectionProps> = ({
                   <Clock className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
                   <span>
                     {currentLang === 'fr'
-                      ? 'Lundi – Vendredi : 8h00 – 17h00 | Samedi : 8h00 – 13h00'
+                      ? (saccoInfo.operatingHoursFr || saccoInfo.operatingHoursEn || 'Lundi – Vendredi : 8h00 – 17h00 | Samedi : 8h00 – 13h00')
                       : currentLang === 'rw'
                         ? (saccoInfo.operatingHoursRw || 'Kuwa Mbere – Kuwa Gatanu: 8:00 – 17:00 | Kuwa Gatandatu: 8:00 – 13:00')
                         : (saccoInfo.operatingHoursEn || 'Monday – Friday: 8:00 AM – 5:00 PM | Saturday: 8:00 AM – 1:00 PM')}
@@ -718,21 +693,11 @@ export const ContactSection: React.FC<ContactSectionProps> = ({
                         onChange={(e) => setSubject(e.target.value)}
                         className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:outline-none"
                       >
-                        <option value="general">
-                          {currentLang === 'fr' ? 'Demande Générale' : currentLang === 'rw' ? 'Kubaza Amakuru Rusange' : 'General Cooperative Inquiry'}
-                        </option>
-                        <option value="loan">
-                          {currentLang === 'fr' ? 'Demande de Prêt & Conditions' : currentLang === 'rw' ? 'Gusaba Inguzanyo & Amabwiriza' : 'Loan Application & Terms'}
-                        </option>
-                        <option value="savings">
-                          {currentLang === 'fr' ? 'Épargne & Dépôt à Terme' : currentLang === 'rw' ? "Kuzigama & Konti y'Igihe Kirekire" : 'Fixed Term Deposit & Savings'}
-                        </option>
-                        <option value="ussd">
-                          {currentLang === 'fr' ? `Support USSD ${saccoInfo.ussdCode} & Banque Mobile` : currentLang === 'rw' ? `Ubufasha bwa USSD ${saccoInfo.ussdCode}` : `USSD ${saccoInfo.ussdCode} & Mobile Banking Support`}
-                        </option>
-                        <option value="leadership">
-                          {currentLang === 'fr' ? 'Direction Exécutive (Gérant / Conseil)' : currentLang === 'rw' ? "Kuvugana n'Ubuyobozi Bukuru" : 'Executive Desk (Manager / Board)'}
-                        </option>
+                        {inquiryTopics.map((topic) => (
+                          <option key={topic.id} value={topic.key}>
+                            {getLocalizedOptionLabel(topic, currentLang, topic.labelEn)}
+                          </option>
+                        ))}
                       </select>
                     </div>
                   </div>
@@ -769,7 +734,7 @@ export const ContactSection: React.FC<ContactSectionProps> = ({
                             : 'Direct delivery destination:'}
                       </span>
                     </span>
-                    <span className="font-mono font-bold text-emerald-800">{TARGET_INQUIRY_EMAIL}</span>
+                    <span className="font-mono font-bold text-emerald-800">{officialEmail}</span>
                   </div>
 
                   <button
@@ -782,10 +747,10 @@ export const ContactSection: React.FC<ContactSectionProps> = ({
                         <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
                         <span>
                           {currentLang === 'fr'
-                            ? `Envoi directement à ${TARGET_INQUIRY_EMAIL}...`
+                            ? `Envoi directement à ${officialEmail}...`
                             : currentLang === 'rw'
-                              ? `Kohereza kuri ${TARGET_INQUIRY_EMAIL}...`
-                              : `Sending directly to ${TARGET_INQUIRY_EMAIL}...`}
+                              ? `Kohereza kuri ${officialEmail}...`
+                              : `Sending directly to ${officialEmail}...`}
                         </span>
                       </>
                     ) : (
@@ -793,10 +758,10 @@ export const ContactSection: React.FC<ContactSectionProps> = ({
                         <Send className="w-3.5 h-3.5" />
                         <span>
                           {currentLang === 'fr'
-                            ? `Envoyer directement à ${TARGET_INQUIRY_EMAIL}`
+                            ? `Envoyer directement à ${officialEmail}`
                             : currentLang === 'rw'
-                              ? `Ohereza kuri ${TARGET_INQUIRY_EMAIL}`
-                              : `Submit Inquiry Directly to ${TARGET_INQUIRY_EMAIL}`}
+                              ? `Ohereza kuri ${officialEmail}`
+                              : `Submit Inquiry Directly to ${officialEmail}`}
                         </span>
                       </>
                     )}

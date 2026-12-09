@@ -37,6 +37,9 @@ import {
   EmploymentTypeItem,
   QualificationItem,
   EmployeeOfTheYear,
+  DropdownGroupKey,
+  DropdownOptionItem,
+  DropdownOptionsConfig,
 } from './types';
 import {
   SACCO_INFO,
@@ -61,7 +64,18 @@ import {
   INITIAL_EMPLOYMENT_TYPES,
   INITIAL_QUALIFICATIONS,
   INITIAL_EMPLOYEE_OF_THE_YEAR,
+  INITIAL_DROPDOWN_OPTIONS,
 } from './data/saccoData';
+import {
+  getDropdownOptionsConfig,
+  mergeDropdownOptions,
+  saveDropdownOptionsLocal,
+} from './utils/dropdownOptions';
+import {
+  isCareerClosed,
+  isCareerDeadlineReached,
+  normalizeCareerDeadline,
+} from './utils/careerStatus';
 import { BRANCHES_DATA } from './data/saccoData';
 import { Header } from './components/Header';
 import { Hero } from './components/Hero';
@@ -438,10 +452,10 @@ export default function App() {
       const saved = localStorage.getItem('ubumwe_sacco_info');
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (!parsed.email || parsed.email !== 'ubumwesaccogakenke@gmail.com') {
+        if (!parsed.email || parsed.email === 'info@ubumwesacco.rw') {
           parsed.email = 'ubumwesaccogakenke@gmail.com';
         }
-        if (!parsed.supportEmail || parsed.supportEmail !== 'ubumwesaccogakenke@gmail.com') {
+        if (!parsed.supportEmail || parsed.supportEmail === 'info@ubumwesacco.rw') {
           parsed.supportEmail = 'ubumwesaccogakenke@gmail.com';
         }
         if (parsed.rcaRegistration === 'RCA / COOP / 042 / 2011') {
@@ -630,13 +644,26 @@ export default function App() {
     }
   });
 
+  // System-wide Dropdown Menu Options (CRUD by Admin)
+  const [dropdownOptions, setDropdownOptions] = useState<DropdownOptionsConfig>(() =>
+    getDropdownOptionsConfig()
+  );
 
 
-  // Dynamic Job Postings (Careers)
+
+  // Dynamic Job Postings (Careers) — automatically closes expired vacancies
   const [jobPostings, setJobPostings] = useState<JobPosting[]>(() => {
     try {
       const saved = localStorage.getItem('ubumwe_job_postings');
-      return saved ? JSON.parse(saved) : INITIAL_JOB_POSTINGS;
+      const list: JobPosting[] = saved ? JSON.parse(saved) : INITIAL_JOB_POSTINGS;
+      return list.map((j) => {
+        const cleanDeadline = normalizeCareerDeadline(j.deadline) || j.deadline;
+        return {
+          ...j,
+          deadline: cleanDeadline,
+          status: isCareerDeadlineReached(cleanDeadline) ? 'closed' : j.status,
+        };
+      });
     } catch {
       return INITIAL_JOB_POSTINGS;
     }
@@ -846,9 +873,10 @@ export default function App() {
     if (isMounted.current) {
       saveSectionToBackend('branches', branches);
     }
-    // Cross-sync metrics & saccoInfo with branch counts
+    // Cross-sync metrics & saccoInfo with live branch & sub-branch counts
     const subCount = branches.reduce((acc, b) => acc + (b.subBranches ? b.subBranches.length : 0), 0);
-    setSaccoInfo((prev) => ({ ...prev, branchesCount: branches.length, subBranchesCount: subCount, sectorsCovered: 19 }));
+    const coveredSectorsCount = new Set(branches.map((b) => b.sector).filter(Boolean)).size || 19;
+    setSaccoInfo((prev) => ({ ...prev, branchesCount: branches.length, subBranchesCount: subCount, sectorsCovered: coveredSectorsCount }));
     setHomeMetrics((prevMetrics) =>
       prevMetrics.map((m) => {
         if (m.id === 'metric-4' || m.labelEn.toLowerCase().includes('branch') || m.labelEn.toLowerCase().includes('outpost')) {
@@ -856,7 +884,11 @@ export default function App() {
             ...m,
             value: `${branches.length} Branches & ${subCount} Sub-Branches`,
             labelEn: `${branches.length} Branches & ${subCount} Sub-Branches`,
-            detailEn: `Covering all 19 Gakenke Sectors with ${subCount} Sub-Branches`,
+            labelRw: `Amashami ${branches.length} n'Utubande ${subCount}`,
+            labelFr: `${branches.length} Agences & ${subCount} Sous-Agences`,
+            detailEn: `Covering all ${coveredSectorsCount} Gakenke Sectors with ${subCount} Sub-Branches`,
+            detailRw: `Mu Mirenge ${coveredSectorsCount} Yose n'Utubande ${subCount}`,
+            detailFr: `Couvrant les ${coveredSectorsCount} secteurs et ${subCount} sous-agences`,
           };
         }
         return m;
@@ -873,6 +905,12 @@ export default function App() {
     if (!isMounted.current) return;
     saveSectionToBackend('qualifications', qualifications, 'ubumwe_qualifications');
   }, [qualifications, saveSectionToBackend]);
+
+  useEffect(() => {
+    saveDropdownOptionsLocal(dropdownOptions);
+    if (!isMounted.current) return;
+    saveSectionToBackend('dropdownOptions', dropdownOptions, 'ubumwe_dropdown_options');
+  }, [dropdownOptions, saveSectionToBackend]);
 
   // jobPostings are managed by the careers API; just cache locally
   useEffect(() => {
@@ -959,9 +997,7 @@ export default function App() {
             ? `${window.location.protocol}//${window.location.hostname}:5000${item.imageUrl}`
             : item.imageUrl,
           additionalImages: [],
-          category: (['agm_dividend', 'award', 'community', 'branch_opening', 'training'].includes(item.category)
-            ? item.category
-            : 'community') as any,
+          category: item.category || 'community',
           date: item.publishedAt ? new Date(item.publishedAt).toISOString().split('T')[0] : '2026 Season',
         }));
         setMoments(mapped);
@@ -1005,6 +1041,11 @@ export default function App() {
             : typeof career.requirements === 'string'
               ? (career.requirements as string).split('\n').filter(Boolean)
               : [];
+          const cleanDeadline = normalizeCareerDeadline(career.deadline) || '2026-12-31';
+          const effectiveClosed =
+            career.status === 'closed' ||
+            career.isPublished === false ||
+            isCareerDeadlineReached(cleanDeadline);
           return {
             id: career.id,
             titleEn: career.title,
@@ -1013,14 +1054,14 @@ export default function App() {
             departmentRw: career.department || 'Imirimo Rusange',
             location: career.location || 'Gakenke District',
             employmentType: career.employmentType || 'full_time',
-            status: career.isPublished !== false ? 'open' : 'closed',
+            status: effectiveClosed ? 'closed' : 'open',
             descriptionEn: career.description || '',
             descriptionRw: career.description || '',
             requirementsEn: reqs,
             requirementsRw: reqs,
             responsibilitiesEn: [],
             responsibilitiesRw: [],
-            deadline: career.deadline || '2026-12-31',
+            deadline: cleanDeadline,
             postedDate: career.publishedAt ? new Date(career.publishedAt).toISOString().split('T')[0] : '2026-01-01',
           };
         });
@@ -1169,6 +1210,11 @@ export default function App() {
       }
       if (Array.isArray(s.qualifications) && s.qualifications.length > 0) {
         setQualifications(s.qualifications);
+      }
+      if (s.dropdownOptions && typeof s.dropdownOptions === 'object' && Object.keys(s.dropdownOptions).length > 0) {
+        const mergedDropdowns = mergeDropdownOptions(s.dropdownOptions);
+        setDropdownOptions(mergedDropdowns);
+        saveDropdownOptionsLocal(mergedDropdowns);
       }
       if (s.themeColor) {
         setCurrentTheme(s.themeColor as any);
@@ -1701,6 +1747,49 @@ export default function App() {
     setQualifications((prev) => prev.filter((q) => q.id !== id));
   };
 
+  // System-wide Dropdown Menu Options CRUD Handlers
+  const handleAddDropdownOption = (
+    group: DropdownGroupKey,
+    option: Omit<DropdownOptionItem, 'id'>
+  ) => {
+    const newOpt: DropdownOptionItem = {
+      ...option,
+      active: option.active !== false,
+      id: `dd-${group}-${Date.now()}`,
+    };
+    setDropdownOptions((prev) => ({
+      ...prev,
+      [group]: [...(prev[group] || []), newOpt],
+    }));
+  };
+
+  const handleUpdateDropdownOption = (
+    group: DropdownGroupKey,
+    id: string,
+    updated: Partial<DropdownOptionItem>
+  ) => {
+    setDropdownOptions((prev) => ({
+      ...prev,
+      [group]: (prev[group] || []).map((item) =>
+        item.id === id ? { ...item, ...updated } : item
+      ),
+    }));
+  };
+
+  const handleDeleteDropdownOption = (group: DropdownGroupKey, id: string) => {
+    setDropdownOptions((prev) => ({
+      ...prev,
+      [group]: (prev[group] || []).filter((item) => item.id !== id),
+    }));
+  };
+
+  const handleResetDropdownGroup = (group: DropdownGroupKey) => {
+    setDropdownOptions((prev) => ({
+      ...prev,
+      [group]: INITIAL_DROPDOWN_OPTIONS[group],
+    }));
+  };
+
   // Contact Inquiries CRUD Handlers (Synchronized with MongoDB Backend API)
   const handleAddContactInquiry = async (inq: Omit<ContactInquiry, 'id'>) => {
     try {
@@ -1982,8 +2071,12 @@ export default function App() {
   // Careers & Job Vacancies Handlers (Persisted to MongoDB)
   const handleAddJobPosting = (newJob: Omit<JobPosting, 'id' | 'postedDate'>) => {
     const tempId = `job-${Date.now()}`;
+    const resolvedStatus: 'open' | 'closed' = isCareerDeadlineReached(newJob.deadline)
+      ? 'closed'
+      : newJob.status;
     const jobWithId: JobPosting = {
       ...newJob,
+      status: resolvedStatus,
       id: tempId,
       postedDate: new Date().toISOString().split('T')[0],
     };
@@ -1998,7 +2091,8 @@ export default function App() {
         description: newJob.descriptionEn || newJob.descriptionRw || '',
         requirements: newJob.requirementsEn || [],
         deadline: newJob.deadline,
-        isPublished: newJob.status !== 'closed',
+        status: resolvedStatus,
+        isPublished: true,
       })
       .then((res) => {
         if (res?.data?.career?.id) {
@@ -2013,7 +2107,16 @@ export default function App() {
   };
 
   const handleUpdateJobPosting = (id: string, updated: Partial<JobPosting>) => {
-    setJobPostings((prev) => prev.map((j) => (j.id === id ? { ...j, ...updated } : j)));
+    setJobPostings((prev) =>
+      prev.map((j) => {
+        if (j.id !== id) return j;
+        const merged = { ...j, ...updated };
+        const effectiveStatus: 'open' | 'closed' = isCareerDeadlineReached(merged.deadline)
+          ? 'closed'
+          : merged.status;
+        return { ...merged, status: effectiveStatus };
+      })
+    );
     if (id && id.length === 24) {
       careersApi
         .update(id, {
@@ -2024,7 +2127,11 @@ export default function App() {
           description: updated.descriptionEn || updated.descriptionRw,
           requirements: updated.requirementsEn,
           deadline: updated.deadline,
-          isPublished: updated.status !== 'closed',
+          status:
+            updated.deadline !== undefined && isCareerDeadlineReached(updated.deadline)
+              ? 'closed'
+              : updated.status,
+          isPublished: true,
         })
         .catch((err) => {
           console.warn('[Backend] Async career update note:', err?.message || err);
@@ -2042,6 +2149,11 @@ export default function App() {
   };
 
   const handleSubmitJobApplication = (app: Omit<JobApplication, 'id' | 'appliedDate' | 'status'>) => {
+    const targetJob = jobPostings.find((j) => j.id === app.jobId);
+    if (targetJob && isCareerClosed(targetJob)) {
+      console.warn('[Careers] Blocked submission for closed/expired vacancy:', targetJob.titleEn);
+      return;
+    }
     const tempId = `job-app-${Date.now()}`;
     const newApp: JobApplication = {
       ...app,
@@ -2390,6 +2502,11 @@ export default function App() {
       onAddQualification={handleAddQualification}
       onUpdateQualification={handleUpdateQualification}
       onDeleteQualification={handleDeleteQualification}
+      dropdownOptions={dropdownOptions}
+      onAddDropdownOption={handleAddDropdownOption}
+      onUpdateDropdownOption={handleUpdateDropdownOption}
+      onDeleteDropdownOption={handleDeleteDropdownOption}
+      onResetDropdownGroup={handleResetDropdownGroup}
       communityStories={communityStories}
       onAddCommunityStory={handleAddCommunityStory}
       onUpdateCommunityStory={handleUpdateCommunityStory}
@@ -2753,6 +2870,7 @@ export default function App() {
               <BranchLocator
                 currentLang={currentLang}
                 branches={branches}
+                saccoInfo={saccoInfo}
                 isAdmin={canAccessBranches || canAccessIT}
                 onOpenAdminConsole={handleOpenAdminConsole}
               />

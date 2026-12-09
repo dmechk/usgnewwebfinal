@@ -27,9 +27,20 @@ import {
   ContactInquiry,
   EmploymentTypeItem,
   QualificationItem,
+  DropdownGroupKey,
+  DropdownOptionItem,
+  DropdownOptionsConfig,
 } from '../types';
-import { THEME_OPTIONS, INITIAL_PARTNERS, INITIAL_SOCIAL_LINKS } from '../data/saccoData';
+import { THEME_OPTIONS, INITIAL_PARTNERS, INITIAL_SOCIAL_LINKS, INITIAL_DROPDOWN_OPTIONS } from '../data/saccoData';
 import { AdminArchive, archiveItem } from './AdminArchive';
+import { DropdownOptionsManager } from './DropdownOptionsManager';
+import { getDropdownOptionsConfig, mergeDropdownOptions } from '../utils/dropdownOptions';
+import {
+  getCareerStatusInfo,
+  isCareerClosed,
+  isCareerDeadlineReached,
+  normalizeCareerDeadline,
+} from '../utils/careerStatus';
 import { ImageUploader } from './ImageUploader';
 import { VideoUploader } from './VideoUploader';
 import { InquiriesDashboard } from './InquiriesDashboard';
@@ -113,6 +124,7 @@ import {
   Settings,
   Key,
   Lock,
+  ListChecks,
 } from 'lucide-react';
 import { ImigongoRibbon } from './ImigongoPattern';
 import { ApplicantFeedbackModal } from './ApplicantFeedbackModal';
@@ -128,7 +140,7 @@ interface AdminConsoleModalProps {
   onPreviewWebsite?: () => void;
   isStandaloneView?: boolean;
   currentLang: Language;
-  initialTab?: 'overview' | 'users' | 'contact' | 'pictures' | 'navigation' | 'leaders' | 'moments' | 'products' | 'announcements' | 'applications' | 'careers' | 'job-applicants' | 'theme' | 'guide' | 'branches' | 'inquiries' | 'messages' | 'impact' | 'home-hero' | 'home-metrics' | 'about' | 'videos' | 'partners' | 'employment-types' | 'qualifications' | 'archive' | 'ai-assistant' | 'settings';
+  initialTab?: 'overview' | 'users' | 'contact' | 'pictures' | 'navigation' | 'leaders' | 'moments' | 'products' | 'announcements' | 'applications' | 'careers' | 'job-applicants' | 'theme' | 'guide' | 'branches' | 'inquiries' | 'messages' | 'impact' | 'home-hero' | 'home-metrics' | 'about' | 'videos' | 'partners' | 'employment-types' | 'qualifications' | 'dropdown-options' | 'archive' | 'ai-assistant' | 'settings';
   saccoInfo: SaccoContactInfo;
   onUpdateSaccoInfo: (updated: Partial<SaccoContactInfo>) => void;
   navItems: NavItemConfig[];
@@ -182,6 +194,11 @@ interface AdminConsoleModalProps {
   onAddQualification?: (qual: Omit<QualificationItem, 'id'>) => void;
   onUpdateQualification?: (id: string, updated: Partial<QualificationItem>) => void;
   onDeleteQualification?: (id: string) => void;
+  dropdownOptions?: DropdownOptionsConfig;
+  onAddDropdownOption?: (group: DropdownGroupKey, option: Omit<DropdownOptionItem, 'id'>) => void;
+  onUpdateDropdownOption?: (group: DropdownGroupKey, id: string, updated: Partial<DropdownOptionItem>) => void;
+  onDeleteDropdownOption?: (group: DropdownGroupKey, id: string) => void;
+  onResetDropdownGroup?: (group: DropdownGroupKey) => void;
   communityStories?: CommunityImpactStory[];
   onAddCommunityStory?: (story: Omit<CommunityImpactStory, 'id'>) => void;
   onUpdateCommunityStory?: (id: string, updated: Partial<CommunityImpactStory>) => void;
@@ -305,6 +322,11 @@ export const AdminConsoleModal: React.FC<AdminConsoleModalProps> = ({
   onAddQualification,
   onUpdateQualification,
   onDeleteQualification,
+  dropdownOptions,
+  onAddDropdownOption,
+  onUpdateDropdownOption,
+  onDeleteDropdownOption,
+  onResetDropdownGroup,
   communityStories = [],
   onAddCommunityStory,
   onUpdateCommunityStory,
@@ -369,7 +391,7 @@ export const AdminConsoleModal: React.FC<AdminConsoleModalProps> = ({
     'overview',
     'users', 'contact', 'pictures', 'navigation', 'home-hero', 'home-metrics', 'about',
     'leaders', 'moments', 'products', 'announcements', 'job-applicants',
-    'careers', 'applications', 'branches', 'employment-types', 'qualifications',
+    'careers', 'applications', 'branches', 'employment-types', 'qualifications', 'dropdown-options',
     'impact', 'videos', 'partners', 'messages', 'inquiries', 'theme', 'guide', 'archive', 'ai-assistant', 'settings'
   ];
 
@@ -438,10 +460,20 @@ export const AdminConsoleModal: React.FC<AdminConsoleModalProps> = ({
     | 'partners'
     | 'employment-types'
     | 'qualifications'
+    | 'dropdown-options'
     | 'archive'
     | 'ai-assistant'
     | 'settings'
   >(getInitialActiveTab);
+
+  const [dropdownInitialGroup, setDropdownInitialGroup] = useState<DropdownGroupKey>('productCategories');
+  const activeDropdownOptions = dropdownOptions
+    ? mergeDropdownOptions(dropdownOptions)
+    : getDropdownOptionsConfig();
+  const openDropdownManager = (group: DropdownGroupKey) => {
+    setDropdownInitialGroup(group);
+    setActiveTab('dropdown-options');
+  };
 
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
@@ -588,7 +620,7 @@ export const AdminConsoleModal: React.FC<AdminConsoleModalProps> = ({
   const [isProductFormOpen, setIsProductFormOpen] = useState(false);
   const [editingProductId, setEditingProductId] = useState<string | null>(null);
   const [prodTitle, setProdTitle] = useState('');
-  const [prodCategory, setProdCategory] = useState<'savings' | 'loans' | 'digital'>('loans');
+  const [prodCategory, setProdCategory] = useState<string>('loans');
   const [prodRate, setProdRate] = useState('1.1% per month');
   const [prodMin, setProdMin] = useState(100000);
   const [prodMax, setProdMax] = useState(10000000);
@@ -600,7 +632,7 @@ export const AdminConsoleModal: React.FC<AdminConsoleModalProps> = ({
   const [editingAnnId, setEditingAnnId] = useState<string | null>(null);
   const [annTitle, setAnnTitle] = useState('');
   const [annDate, setAnnDate] = useState('Current Season');
-  const [annCategory, setAnnCategory] = useState<'agm' | 'dividend' | 'loan_window' | 'notice'>('notice');
+  const [annCategory, setAnnCategory] = useState<string>('notice');
   const [annSummary, setAnnSummary] = useState('');
   const [annContent, setAnnContent] = useState('');
   const [annImg, setAnnImg] = useState('/src/assets/images/community_governance_1791989970347.jpg');
@@ -1551,8 +1583,8 @@ export const AdminConsoleModal: React.FC<AdminConsoleModalProps> = ({
     setJobLoc(job.location);
     setJobType(job.employmentType);
     setJobSalary(job.salaryRange || '');
-    setJobDeadline(job.deadline);
-    setJobStatus(job.status);
+    setJobDeadline(normalizeCareerDeadline(job.deadline) || job.deadline);
+    setJobStatus(isCareerClosed(job) ? 'closed' : job.status);
     setJobDescEn(job.descriptionEn);
     setJobDescRw(job.descriptionRw);
     setJobReqsEn(job.requirementsEn.join('\n'));
@@ -1581,7 +1613,7 @@ export const AdminConsoleModal: React.FC<AdminConsoleModalProps> = ({
         employmentType: jobType,
         salaryRange: jobSalary,
         deadline: jobDeadline,
-        status: jobStatus,
+        status: isCareerDeadlineReached(jobDeadline) ? 'closed' : jobStatus,
         descriptionEn: jobDescEn,
         descriptionRw: jobDescRw || jobDescEn,
         requirementsEn: reqsEnArray,
@@ -1599,7 +1631,7 @@ export const AdminConsoleModal: React.FC<AdminConsoleModalProps> = ({
         employmentType: jobType,
         salaryRange: jobSalary,
         deadline: jobDeadline,
-        status: jobStatus,
+        status: isCareerDeadlineReached(jobDeadline) ? 'closed' : jobStatus,
         descriptionEn: jobDescEn,
         descriptionRw: jobDescRw || jobDescEn,
         requirementsEn: reqsEnArray,
@@ -2414,6 +2446,7 @@ export const AdminConsoleModal: React.FC<AdminConsoleModalProps> = ({
                   items: [
                     { id: 'pictures', label: 'System Pictures & Logos', icon: <ImageIcon className="w-4 h-4 text-blue-400" /> },
                     { id: 'navigation', label: 'Navigation Menus', icon: <Compass className="w-4 h-4 text-emerald-400" /> },
+                    { id: 'dropdown-options', label: 'Dropdown Menus (CRUD)', icon: <ListChecks className="w-4 h-4 text-cyan-400" /> },
                     { id: 'theme', label: 'Theme & Brand Palette', icon: <Palette className="w-4 h-4 text-amber-400" /> },
                     { id: 'archive', label: 'Data Backup & Restore', icon: <Archive className="w-4 h-4 text-violet-400" /> },
                     { id: 'guide', label: 'Operational User Guide', icon: <BookOpen className="w-4 h-4 text-teal-400" /> },
@@ -4459,9 +4492,17 @@ export const AdminConsoleModal: React.FC<AdminConsoleModalProps> = ({
                       </div>
 
                       <div>
-                        <label className="block font-bold text-slate-700 mb-1">Leadership Category</label>
+                        <div className="flex items-center justify-between mb-1">
+                          <label className="block font-bold text-slate-700">Leadership Category</label>
+                          <button
+                            type="button"
+                            onClick={() => openDropdownManager('leaderCategories')}
+                            className="text-[10px] font-bold text-emerald-700 hover:text-emerald-900 underline cursor-pointer"
+                          >
+                            + Manage Options
+                          </button>
+                        </div>
                         <div className="space-y-1.5">
-                          {/* Preset category presets */}
                           <select
                             value={leaderCategoryCustom ? '__custom__' : leaderCategory}
                             onChange={(e) => {
@@ -4474,18 +4515,18 @@ export const AdminConsoleModal: React.FC<AdminConsoleModalProps> = ({
                             }}
                             className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg"
                           >
-                            <option value="board">Board of Directors (Inama y'Ubutegetsi)</option>
-                            <option value="manager">Executive Management (Abayobozi b'Imirimo)</option>
-                            <option value="supervisory">Supervisory Committee (Komite y'Igenzura)</option>
-                            <option value="credit">Credit Committee (Komite y'Inguzanyo)</option>
-                            <option value="audit">Audit Committee (Komite y'Igenzura ry'Imari)</option>
-                            <option value="staff">Staff / Support Team (Abakozi)</option>
+                            {(activeDropdownOptions.leaderCategories || INITIAL_DROPDOWN_OPTIONS.leaderCategories)
+                              .filter((o) => o.active !== false)
+                              .map((opt) => (
+                                <option key={opt.id} value={opt.key}>
+                                  {opt.labelEn}{opt.labelRw && opt.labelRw !== opt.labelEn ? ` (${opt.labelRw})` : ''}
+                                </option>
+                              ))}
                             {allLeaderCategories
-                              .filter(c => !['board', 'manager', 'supervisory', 'credit', 'audit', 'staff'].includes(c))
-                              .map(c => (
+                              .filter((c) => !(activeDropdownOptions.leaderCategories || []).some((o) => o.key === c && o.active !== false))
+                              .map((c) => (
                                 <option key={c} value={c} className="capitalize">{c}</option>
-                              ))
-                            }
+                              ))}
                             <option value="__custom__">+ Type Custom Category...</option>
                           </select>
                           {/* Custom free-text category field */}
@@ -4680,17 +4721,29 @@ export const AdminConsoleModal: React.FC<AdminConsoleModalProps> = ({
                       </div>
 
                       <div>
-                        <label className="block font-bold text-slate-700 mb-1">Category</label>
+                        <div className="flex items-center justify-between mb-1">
+                          <label className="block font-bold text-slate-700">Category</label>
+                          <button
+                            type="button"
+                            onClick={() => openDropdownManager('momentCategories')}
+                            className="text-[10px] font-bold text-emerald-700 hover:text-emerald-900 underline cursor-pointer"
+                          >
+                            + Manage Options
+                          </button>
+                        </div>
                         <select
                           value={momentCategory}
-                          onChange={(e) => setMomentCategory(e.target.value as any)}
+                          onChange={(e) => setMomentCategory(e.target.value)}
                           className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg"
                         >
-                          <option value="award">National Award &amp; Trophy</option>
-                          <option value="agm_dividend">AGM &amp; Dividend Celebration</option>
-                          <option value="community">Community Outreach &amp; Farmers</option>
-                          <option value="branch_opening">Branch Opening &amp; Modern Hall</option>
-                          <option value="training">Member Financial Literacy</option>
+                          {(activeDropdownOptions.momentCategories || INITIAL_DROPDOWN_OPTIONS.momentCategories)
+                            .filter((o) => o.active !== false)
+                            .map((opt) => (
+                              <option key={opt.id} value={opt.key}>{opt.labelEn}</option>
+                            ))}
+                          {momentCategory && !(activeDropdownOptions.momentCategories || []).some((o) => o.key === momentCategory && o.active !== false) && (
+                            <option value={momentCategory}>{momentCategory}</option>
+                          )}
                         </select>
                       </div>
 
@@ -4849,15 +4902,29 @@ export const AdminConsoleModal: React.FC<AdminConsoleModalProps> = ({
                         />
                       </div>
                       <div>
-                        <label className="block font-bold text-slate-700 mb-1">Category</label>
+                        <div className="flex items-center justify-between mb-1">
+                          <label className="block font-bold text-slate-700">Category</label>
+                          <button
+                            type="button"
+                            onClick={() => openDropdownManager('productCategories')}
+                            className="text-[10px] font-bold text-emerald-700 hover:text-emerald-900 underline cursor-pointer"
+                          >
+                            + Manage Options
+                          </button>
+                        </div>
                         <select
                           value={prodCategory}
-                          onChange={(e) => setProdCategory(e.target.value as any)}
+                          onChange={(e) => setProdCategory(e.target.value)}
                           className="w-full px-3 py-1.5 bg-white border border-slate-300 rounded-lg"
                         >
-                          <option value="loans">Loan Product</option>
-                          <option value="savings">Savings Account</option>
-                          <option value="digital">Digital Facility</option>
+                          {(activeDropdownOptions.productCategories || INITIAL_DROPDOWN_OPTIONS.productCategories)
+                            .filter((o) => o.active !== false)
+                            .map((opt) => (
+                              <option key={opt.id} value={opt.key}>{opt.labelEn}</option>
+                            ))}
+                          {prodCategory && !(activeDropdownOptions.productCategories || []).some((o) => o.key === prodCategory && o.active !== false) && (
+                            <option value={prodCategory}>{prodCategory}</option>
+                          )}
                         </select>
                       </div>
 
@@ -5056,16 +5123,29 @@ export const AdminConsoleModal: React.FC<AdminConsoleModalProps> = ({
                         />
                       </div>
                       <div>
-                        <label className="block font-bold text-slate-700 mb-1">Category</label>
+                        <div className="flex items-center justify-between mb-1">
+                          <label className="block font-bold text-slate-700">Category</label>
+                          <button
+                            type="button"
+                            onClick={() => openDropdownManager('announcementCategories')}
+                            className="text-[10px] font-bold text-emerald-700 hover:text-emerald-900 underline cursor-pointer"
+                          >
+                            + Manage Options
+                          </button>
+                        </div>
                         <select
                           value={annCategory}
-                          onChange={(e) => setAnnCategory(e.target.value as any)}
+                          onChange={(e) => setAnnCategory(e.target.value)}
                           className="w-full px-3 py-1.5 bg-white border border-slate-300 rounded-lg"
                         >
-                          <option value="notice">General Notice</option>
-                          <option value="agm">AGM Announcement</option>
-                          <option value="dividend">Dividend Declaration</option>
-                          <option value="loan_window">Loan Window Announcement</option>
+                          {(activeDropdownOptions.announcementCategories || INITIAL_DROPDOWN_OPTIONS.announcementCategories)
+                            .filter((o) => o.active !== false)
+                            .map((opt) => (
+                              <option key={opt.id} value={opt.key}>{opt.labelEn}</option>
+                            ))}
+                          {annCategory && !(activeDropdownOptions.announcementCategories || []).some((o) => o.key === annCategory && o.active !== false) && (
+                            <option value={annCategory}>{annCategory}</option>
+                          )}
                         </select>
                       </div>
 
@@ -5393,13 +5473,30 @@ export const AdminConsoleModal: React.FC<AdminConsoleModalProps> = ({
                           </div>
 
                           <div>
-                            <label className="block font-bold text-slate-700 mb-1">Department</label>
-                            <input
-                              type="text"
+                            <div className="flex items-center justify-between mb-1">
+                              <label className="block font-bold text-slate-700">Department</label>
+                              <button
+                                type="button"
+                                onClick={() => openDropdownManager('departments')}
+                                className="text-[10px] font-bold text-emerald-700 hover:text-emerald-900 underline cursor-pointer"
+                              >
+                                + Manage
+                              </button>
+                            </div>
+                            <select
                               value={jobDeptEn}
                               onChange={(e) => setJobDeptEn(e.target.value)}
                               className="w-full px-3 py-1.5 bg-white border border-slate-300 rounded-lg"
-                            />
+                            >
+                              {(activeDropdownOptions.departments || INITIAL_DROPDOWN_OPTIONS.departments)
+                                .filter((o) => o.active !== false)
+                                .map((opt) => (
+                                  <option key={opt.id} value={opt.key}>{opt.labelEn}</option>
+                                ))}
+                              {jobDeptEn && !(activeDropdownOptions.departments || []).some((o) => o.key === jobDeptEn && o.active !== false) && (
+                                <option value={jobDeptEn}>{jobDeptEn}</option>
+                              )}
+                            </select>
                           </div>
 
                           <div>
@@ -5443,9 +5540,20 @@ export const AdminConsoleModal: React.FC<AdminConsoleModalProps> = ({
                             <input
                               type="date"
                               value={jobDeadline}
-                              onChange={(e) => setJobDeadline(e.target.value)}
+                              onChange={(e) => {
+                                const nextDate = e.target.value;
+                                setJobDeadline(nextDate);
+                                if (isCareerDeadlineReached(nextDate)) {
+                                  setJobStatus('closed');
+                                }
+                              }}
                               className="w-full px-3 py-1.5 bg-white border border-slate-300 rounded-lg"
                             />
+                            {isCareerDeadlineReached(jobDeadline) && (
+                              <span className="text-[10px] font-semibold text-rose-600 block mt-0.5">
+                                Deadline reached — status will stay Closed until a future date is chosen.
+                              </span>
+                            )}
                           </div>
 
                           <div>
@@ -5524,7 +5632,9 @@ export const AdminConsoleModal: React.FC<AdminConsoleModalProps> = ({
 
                     {/* Vacancies Grid */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      {jobPostings.map((job) => (
+                      {jobPostings.map((job) => {
+                        const statusInfo = getCareerStatusInfo(job);
+                        return (
                         <div
                           key={job.id}
                           className="p-4 bg-white border border-slate-200 rounded-2xl space-y-2 relative group hover:border-emerald-300 transition-all shadow-xs"
@@ -5534,12 +5644,16 @@ export const AdminConsoleModal: React.FC<AdminConsoleModalProps> = ({
                               {job.departmentEn}
                             </span>
                             <span
-                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${job.status === 'open'
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${!statusInfo.isClosed
                                   ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
-                                  : 'bg-slate-100 text-slate-600 border border-slate-200'
+                                  : 'bg-rose-100 text-rose-700 border border-rose-200'
                                 }`}
                             >
-                              {job.status === 'open' ? 'Open' : 'Closed'}
+                              {statusInfo.reason === 'deadline_reached'
+                                ? 'Closed (Deadline Reached)'
+                                : statusInfo.isClosed
+                                  ? 'Closed'
+                                  : 'Open'}
                             </span>
                           </div>
 
@@ -5551,7 +5665,7 @@ export const AdminConsoleModal: React.FC<AdminConsoleModalProps> = ({
                           </p>
 
                           <div className="text-[11px] text-slate-500 pt-2 border-t border-slate-100 flex flex-wrap justify-between items-center gap-2">
-                            <span>Deadline: <strong>{job.deadline}</strong></span>
+                            <span>Deadline: <strong className={statusInfo.isExpired ? 'text-rose-600' : ''}>{normalizeCareerDeadline(job.deadline) || job.deadline}</strong></span>
                             <span>{job.location}</span>
                           </div>
 
@@ -5567,15 +5681,20 @@ export const AdminConsoleModal: React.FC<AdminConsoleModalProps> = ({
                             </button>
                             <button
                               type="button"
-                              onClick={() =>
-                                onUpdateJobPosting &&
+                              onClick={() => {
+                                if (!onUpdateJobPosting) return;
+                                if (statusInfo.isClosed && statusInfo.isExpired) {
+                                  alert(`Deadline (${normalizeCareerDeadline(job.deadline) || job.deadline}) has passed. Click Edit and pick a future deadline date to reopen this vacancy.`);
+                                  handleOpenEditJob(job);
+                                  return;
+                                }
                                 onUpdateJobPosting(job.id, {
-                                  status: job.status === 'open' ? 'closed' : 'open',
-                                })
-                              }
+                                  status: statusInfo.isClosed ? 'open' : 'closed',
+                                });
+                              }}
                               className="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-bold cursor-pointer"
                             >
-                              {job.status === 'open' ? 'Close' : 'Open'}
+                              {statusInfo.isClosed ? 'Open' : 'Close'}
                             </button>
                             <button
                               type="button"
@@ -5587,7 +5706,8 @@ export const AdminConsoleModal: React.FC<AdminConsoleModalProps> = ({
                             </button>
                           </div>
                         </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   </div>
                 )}
@@ -6303,6 +6423,20 @@ export const AdminConsoleModal: React.FC<AdminConsoleModalProps> = ({
                   <div className="text-center py-8 text-slate-400 text-xs">No qualifications defined yet. Click "Add Qualification" to create one.</div>
                 )}
               </div>
+            )}
+
+            {/* TAB: SYSTEM-WIDE DROPDOWN MENUS (CRUD) */}
+            {activeTab === 'dropdown-options' && (
+              <DropdownOptionsManager
+                key={dropdownInitialGroup}
+                dropdownOptions={activeDropdownOptions}
+                initialGroup={dropdownInitialGroup}
+                onAddOption={onAddDropdownOption}
+                onUpdateOption={onUpdateDropdownOption}
+                onDeleteOption={onDeleteDropdownOption}
+                onResetGroup={onResetDropdownGroup}
+                onOpenRelatedTab={(tab) => setActiveTab(tab)}
+              />
             )}
 
             {/* TAB: COMMUNITY IMPACT STORIES (CRUD) */}

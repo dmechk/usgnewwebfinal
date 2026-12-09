@@ -107,10 +107,10 @@ export const Footer: React.FC<FooterProps> = ({
 
             <p className="text-slate-400 text-xs leading-relaxed">
               {currentLang === 'fr'
-                ? 'Coopérative financière dédiée à la prospérité socio-économique des agriculteurs, commerçants et familles des 19 secteurs du district de Gakenke.'
+                ? `Coopérative financière dédiée à la prospérité socio-économique des agriculteurs, commerçants et familles des ${saccoInfo.sectorsCovered || 19} secteurs du district de Gakenke.`
                 : currentLang === 'rw'
-                  ? "Koperative y'imari igamije iterambere ry'ubukungu n'imibereho myiza y'abahinzi, aborozi n'abaturage bo mu mirenge 19 ya Gakenke."
-                  : 'Financial cooperative dedicated to the socio-economic prosperity of farmers, merchants, and families across the 19 sectors of Gakenke District.'}
+                  ? `Koperative y'imari igamije iterambere ry'ubukungu n'imibereho myiza y'abahinzi, aborozi n'abaturage bo mu mirenge ${saccoInfo.sectorsCovered || 19} ya Gakenke.`
+                  : `Financial cooperative dedicated to the socio-economic prosperity of farmers, merchants, and families across the ${saccoInfo.sectorsCovered || 19} sectors of Gakenke District.`}
             </p>
           </div>
 
@@ -188,7 +188,7 @@ export const Footer: React.FC<FooterProps> = ({
             </div>
             <p className="text-[11px] text-slate-400 pt-2">
               {currentLang === 'fr'
-                ? 'Lun - Ven : 8h00 - 17h00 | Sam : 8h00 - 13h00'
+                ? (saccoInfo.operatingHoursFr || saccoInfo.operatingHoursEn || 'Lun - Ven : 8h00 - 17h00 | Sam : 8h00 - 13h00')
                 : currentLang === 'rw'
                   ? (saccoInfo.operatingHoursRw || 'Kuwa Mbere - Kuwa Gatanu: Saa 8:00 - 17:00 | Kuwa Gatandatu: Saa 8:00 - 13:00')
                   : (saccoInfo.operatingHoursEn || 'Mon - Fri: 8:00 AM - 5:00 PM | Sat: 8:00 AM - 1:00 PM')}
@@ -380,7 +380,7 @@ export const Footer: React.FC<FooterProps> = ({
 
         {/* Copyright & Disclaimer */}
         <div className="pt-2 border-t border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-4 text-[11px] text-slate-400">
-          <p>© 2026 {saccoInfo.name}. All Rights Reserved. Developed by &amp; DmechTech Ltd.</p>
+          <p>© {new Date().getFullYear()} {saccoInfo.name}. All Rights Reserved. Developed by DmechTech Ltd.</p>
           <div className="flex items-center gap-4 text-slate-400">
             <span>District: {saccoInfo.district}</span>
             <span>·</span>

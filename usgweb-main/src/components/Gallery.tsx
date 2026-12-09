@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Language, InstitutionMoment } from '../types';
 import { SACCO_INFO, SACCO_PHOTO_ALBUM } from '../data/saccoData';
+import { useDropdownGroup, getLocalizedOptionLabel } from '../utils/dropdownOptions';
 import {
   Sparkles,
   Camera,
@@ -90,6 +91,7 @@ export const Gallery: React.FC<GalleryProps> = ({
 }) => {
   const navigate = useNavigate();
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
+  const momentCategories = useDropdownGroup('momentCategories');
 
   // Multi-photo Lightbox state
   const [activeMomentDetail, setActiveMomentDetail] = useState<InstitutionMoment | null>(null);
@@ -311,17 +313,18 @@ export const Gallery: React.FC<GalleryProps> = ({
               : 'Training & Graduation',
           bg: 'bg-teal-50 text-teal-800 border-teal-200',
         };
-      default:
+      default: {
+        const matched = momentCategories.find((m) => m.key === cat);
         return {
           icon: <Sparkles className="w-3.5 h-3.5 text-slate-600" />,
-          label:
-            currentLang === 'fr'
-              ? 'Moment Coopératif'
-              : currentLang === 'rw'
-              ? 'Ibihe Byiza'
-              : 'Cooperative Moment',
+          label: getLocalizedOptionLabel(
+            matched,
+            currentLang,
+            cat ? cat.replace(/_/g, ' ') : currentLang === 'fr' ? 'Moment Coopératif' : currentLang === 'rw' ? 'Ibihe Byiza' : 'Cooperative Moment'
+          ),
           bg: 'bg-slate-50 text-slate-800 border-slate-200',
         };
+      }
     }
   };
 
@@ -474,81 +477,20 @@ export const Gallery: React.FC<GalleryProps> = ({
               ? `Ibyiza Byose (${moments.length})`
               : `All Milestones (${moments.length})`}
           </button>
-          <button
-            type="button"
-            onClick={() => setSelectedCategory('agm_dividend')}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
-              selectedCategory === 'agm_dividend'
-                ? 'bg-emerald-700 text-white shadow-xs'
-                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-            }`}
-          >
-            {currentLang === 'fr'
-              ? 'Dividendes & Assemblée'
-              : currentLang === 'rw'
-              ? 'Inyungu & Inama Rusange'
-              : 'Dividends & AGM'}
-          </button>
-          <button
-            type="button"
-            onClick={() => setSelectedCategory('award')}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
-              selectedCategory === 'award'
-                ? 'bg-emerald-700 text-white shadow-xs'
-                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-            }`}
-          >
-            {currentLang === 'fr'
-              ? 'Prix & Distinctions'
-              : currentLang === 'rw'
-              ? "Ibihembo n'Indashyikirwa"
-              : 'Awards & Recognition'}
-          </button>
-          <button
-            type="button"
-            onClick={() => setSelectedCategory('branch_opening')}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
-              selectedCategory === 'branch_opening'
-                ? 'bg-emerald-700 text-white shadow-xs'
-                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-            }`}
-          >
-            {currentLang === 'fr'
-              ? 'Agences & Technologies'
-              : currentLang === 'rw'
-              ? 'Ibiro & Ikoranabuhanga'
-              : 'Banking Hall & Tech'}
-          </button>
-          <button
-            type="button"
-            onClick={() => setSelectedCategory('community')}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
-              selectedCategory === 'community'
-                ? 'bg-emerald-700 text-white shadow-xs'
-                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-            }`}
-          >
-            {currentLang === 'fr'
-              ? 'Agriculteurs & Communauté'
-              : currentLang === 'rw'
-              ? "Abahinzi n'Abaturage"
-              : 'Farmers & Community'}
-          </button>
-          <button
-            type="button"
-            onClick={() => setSelectedCategory('training')}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
-              selectedCategory === 'training'
-                ? 'bg-emerald-700 text-white shadow-xs'
-                : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-            }`}
-          >
-            {currentLang === 'fr'
-              ? 'Formation & Capacités'
-              : currentLang === 'rw'
-              ? 'Amahugurwa & Ubushobozi'
-              : 'Training & Empowerment'}
-          </button>
+          {momentCategories.map((cat) => (
+            <button
+              key={cat.id}
+              type="button"
+              onClick={() => setSelectedCategory(cat.key)}
+              className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
+                selectedCategory === cat.key
+                  ? 'bg-emerald-700 text-white shadow-xs'
+                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+              }`}
+            >
+              {getLocalizedOptionLabel(cat, currentLang, cat.labelEn)}
+            </button>
+          ))}
         </div>
 
         {/* Moments Cards Grid */}
@@ -1369,14 +1311,17 @@ export const Gallery: React.FC<GalleryProps> = ({
                   <label className="block text-xs font-bold text-slate-700 mb-1">Category</label>
                   <select
                     value={category}
-                    onChange={(e) => setCategory(e.target.value as any)}
+                    onChange={(e) => setCategory(e.target.value)}
                     className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs sm:text-sm"
                   >
-                    <option value="award">Excellence Award / Igikombe</option>
-                    <option value="agm_dividend">Dividends &amp; AGM / Inyungu</option>
-                    <option value="branch_opening">Branch &amp; Tech / Amashami</option>
-                    <option value="community">Farmer &amp; Community Payout</option>
-                    <option value="training">Training &amp; Graduation</option>
+                    {momentCategories.map((cat) => (
+                      <option key={cat.id} value={cat.key}>
+                        {getLocalizedOptionLabel(cat, currentLang, cat.labelEn)}
+                      </option>
+                    ))}
+                    {category && !momentCategories.some((c) => c.key === category) && (
+                      <option value={category}>{category}</option>
+                    )}
                   </select>
                 </div>
                 <div>

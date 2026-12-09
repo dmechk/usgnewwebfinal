@@ -24,12 +24,14 @@ import {
   Layers,
 } from 'lucide-react';
 import { aiApi, KnowledgeArticleItem, FAQItem, AIChatSessionItem } from '../services/api';
+import { useDropdownGroup } from '../utils/dropdownOptions';
 
 interface AiManagementDashboardProps {
   userRole?: string;
 }
 
 export const AiManagementDashboard: React.FC<AiManagementDashboardProps> = ({ userRole }) => {
+  const aiCategoryOptions = useDropdownGroup('aiCategories');
   const [activeTab, setActiveTab] = useState<'articles' | 'faqs' | 'config' | 'sessions'>('articles');
   const [isLoading, setIsLoading] = useState(false);
   const [feedbackMsg, setFeedbackMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -455,13 +457,9 @@ export const AiManagementDashboard: React.FC<AiManagementDashboardProps> = ({ us
                 className="bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-300 focus:outline-none"
               >
                 <option value="all">All Categories</option>
-                <option value="services">Services</option>
-                <option value="loans">Loans & Credit</option>
-                <option value="savings">Savings Accounts</option>
-                <option value="membership">Membership</option>
-                <option value="branches">Branch Network</option>
-                <option value="ussd">USSD & Mobile</option>
-                <option value="governance">Governance & Policies</option>
+                {aiCategoryOptions.map((cat) => (
+                  <option key={cat.id} value={cat.key}>{cat.labelEn}</option>
+                ))}
               </select>
 
               <button
@@ -588,12 +586,9 @@ export const AiManagementDashboard: React.FC<AiManagementDashboardProps> = ({ us
                 className="bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-300 focus:outline-none"
               >
                 <option value="all">All Categories</option>
-                <option value="membership">Membership</option>
-                <option value="savings">Savings</option>
-                <option value="loans">Loans</option>
-                <option value="digital">Digital / USSD</option>
-                <option value="branches">Branches</option>
-                <option value="contact">Contact & Hours</option>
+                {aiCategoryOptions.map((cat) => (
+                  <option key={cat.id} value={cat.key}>{cat.labelEn}</option>
+                ))}
               </select>
 
               <button
@@ -922,14 +917,12 @@ export const AiManagementDashboard: React.FC<AiManagementDashboardProps> = ({ us
                     onChange={(e) => setArtCategory(e.target.value)}
                     className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-2 text-white text-xs focus:outline-none"
                   >
-                    <option value="general">General</option>
-                    <option value="services">Services</option>
-                    <option value="loans">Loans & Credit</option>
-                    <option value="savings">Savings Accounts</option>
-                    <option value="membership">Membership</option>
-                    <option value="branches">Branch Network</option>
-                    <option value="ussd">USSD & Mobile</option>
-                    <option value="governance">Governance & Policies</option>
+                    {aiCategoryOptions.map((cat) => (
+                      <option key={cat.id} value={cat.key}>{cat.labelEn}</option>
+                    ))}
+                    {artCategory && !aiCategoryOptions.some((c) => c.key === artCategory) && (
+                      <option value={artCategory}>{artCategory}</option>
+                    )}
                   </select>
                 </div>
 
@@ -1062,13 +1055,12 @@ export const AiManagementDashboard: React.FC<AiManagementDashboardProps> = ({ us
                     onChange={(e) => setFaqCategoryVal(e.target.value)}
                     className="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-white text-xs"
                   >
-                    <option value="general">General</option>
-                    <option value="membership">Membership</option>
-                    <option value="savings">Savings Accounts</option>
-                    <option value="loans">Loans & Credit</option>
-                    <option value="digital">Digital / USSD</option>
-                    <option value="branches">Branch Locations</option>
-                    <option value="contact">Contact Information</option>
+                    {aiCategoryOptions.map((cat) => (
+                      <option key={cat.id} value={cat.key}>{cat.labelEn}</option>
+                    ))}
+                    {faqCategoryVal && !aiCategoryOptions.some((c) => c.key === faqCategoryVal) && (
+                      <option value={faqCategoryVal}>{faqCategoryVal}</option>
+                    )}
                   </select>
                 </div>
                 <div>

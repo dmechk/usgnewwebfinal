@@ -17,6 +17,8 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import { ImigongoRibbon } from './ImigongoPattern';
+import { useDropdownGroup, getLocalizedOptionLabel } from '../utils/dropdownOptions';
+import { getCareerStatusInfo } from '../utils/careerStatus';
 
 interface JobApplicationModalProps {
   isOpen: boolean;
@@ -35,6 +37,7 @@ export const JobApplicationModal: React.FC<JobApplicationModalProps> = ({
   allJobs,
   onSubmitApplication,
 }) => {
+  const educationOptions = useDropdownGroup('educationLevels');
   const [selectedJobId, setSelectedJobId] = useState<string>(job?.id || allJobs[0]?.id || '');
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -64,6 +67,7 @@ export const JobApplicationModal: React.FC<JobApplicationModalProps> = ({
   if (!isOpen) return null;
 
   const currentSelectedJob = allJobs.find((j) => j.id === selectedJobId) || job;
+  const selectedStatus = getCareerStatusInfo(currentSelectedJob);
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -109,6 +113,15 @@ export const JobApplicationModal: React.FC<JobApplicationModalProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+
+    if (currentSelectedJob && selectedStatus.isClosed) {
+      setErrorMsg(
+        selectedStatus.reason === 'deadline_reached'
+          ? `Applications for "${currentSelectedJob.titleEn}" are closed because the deadline (${currentSelectedJob.deadline}) has passed.`
+          : `Applications for "${currentSelectedJob.titleEn}" are closed.`
+      );
+      return;
+    }
 
     if (!fullName.trim()) {
       setErrorMsg('Please enter your full legal name.');
@@ -268,12 +281,20 @@ export const JobApplicationModal: React.FC<JobApplicationModalProps> = ({
                     onChange={(e) => setSelectedJobId(e.target.value)}
                     className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs sm:text-sm font-medium text-slate-900 focus:bg-white focus:border-emerald-500 focus:outline-hidden"
                   >
-                    {allJobs.map((j) => (
-                      <option key={j.id} value={j.id}>
-                        {currentLang === 'fr' ? (j.titleFr || j.titleEn) : currentLang === 'rw' ? j.titleRw : j.titleEn} ({j.departmentEn} - {j.location})
-                      </option>
-                    ))}
+                    {allJobs.map((j) => {
+                      const jClosed = getCareerStatusInfo(j).isClosed;
+                      return (
+                        <option key={j.id} value={j.id} disabled={jClosed}>
+                          {currentLang === 'fr' ? (j.titleFr || j.titleEn) : currentLang === 'rw' ? j.titleRw : j.titleEn} ({j.departmentEn} - {j.location}){jClosed ? ' [Closed]' : ''}
+                        </option>
+                      );
+                    })}
                   </select>
+                  {selectedStatus.isClosed && (
+                    <p className="text-[11px] font-bold text-rose-600 mt-1">
+                      Applications for this position are closed ({selectedStatus.reason === 'deadline_reached' ? `deadline passed on ${currentSelectedJob?.deadline}` : 'closed by HR'}).
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -367,11 +388,14 @@ export const JobApplicationModal: React.FC<JobApplicationModalProps> = ({
                     onChange={(e) => setEducationLevel(e.target.value)}
                     className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs sm:text-sm focus:bg-white focus:border-emerald-500 focus:outline-hidden"
                   >
-                    <option value="Bachelor's Degree (A0)">Bachelor's Degree (A0)</option>
-                    <option value="Advanced Diploma (A1)">Advanced Diploma (A1)</option>
-                    <option value="Secondary School (A2)">Secondary School (A2)</option>
-                    <option value="Master's Degree (Postgraduate)">Master's Degree</option>
-                    <option value="Professional Certificate (CPA/ACCA)">Professional Certificate</option>
+                    {educationOptions.map((edu) => (
+                      <option key={edu.id} value={edu.key}>
+                        {getLocalizedOptionLabel(edu, currentLang, edu.labelEn)}
+                      </option>
+                    ))}
+                    {educationLevel && !educationOptions.some((e) => e.key === educationLevel) && (
+                      <option value={educationLevel}>{educationLevel}</option>
+                    )}
                   </select>
                 </div>
 

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Language } from '../types';
 import { TRANSLATIONS } from '../i18n/translations';
 import { SACCO_INFO } from '../data/saccoData';
+import { useDropdownGroup, getLocalizedOptionLabel } from '../utils/dropdownOptions';
 import { X, CheckCircle2, Printer, ShieldCheck, Landmark } from 'lucide-react';
 import { ImigongoRibbon } from './ImigongoPattern';
 
@@ -41,6 +42,7 @@ export const AccountApplicationModal: React.FC<AccountApplicationModalProps> = (
   const [submittedData, setSubmittedData] = useState<any>(null);
   const [idError, setIdError] = useState('');
 
+  const sectorOptions = useDropdownGroup('sectors');
   const t = TRANSLATIONS[currentLang];
 
   useEffect(() => {
@@ -185,9 +187,15 @@ export const AccountApplicationModal: React.FC<AccountApplicationModalProps> = (
                     onChange={(e) => setSector(e.target.value)}
                     className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-lg text-xs sm:text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none"
                   >
-                    {GAKENKE_SECTORS.map((sec) => (
-                      <option key={sec} value={sec}>{sec} Sector</option>
-                    ))}
+                    {(sectorOptions.length > 0
+                      ? sectorOptions.map((sec) => (
+                          <option key={sec.id} value={sec.key}>
+                            {getLocalizedOptionLabel(sec, currentLang, `${sec.key} Sector`)}
+                          </option>
+                        ))
+                      : GAKENKE_SECTORS.map((sec) => (
+                          <option key={sec} value={sec}>{sec} Sector</option>
+                        )))}
                   </select>
                 </div>
 

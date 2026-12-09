@@ -274,22 +274,48 @@ export const Metrics: React.FC<MetricsProps> = ({
                 ? item.detailRw
                 : item.detailEn;
 
-            // If this is the branches metric card, dynamically reflect saccoInfo.branchesCount
+            // Dynamically sync branches & operational heritage metrics with saccoInfo
             const isBranchMetric =
               item.id === 'metric-4' ||
               item.labelEn.toLowerCase().includes('branch') ||
               item.labelEn.toLowerCase().includes('outpost');
 
-            const branchSuffix =
-              currentLang === 'fr'
-                ? ' Agences'
-                : currentLang === 'rw'
-                ? ' Amashami'
-                : ' Branches';
+            const isHeritageMetric =
+              item.id === 'metric-5' ||
+              item.labelEn.toLowerCase().includes('heritage') ||
+              item.detailEn.toLowerCase().includes('founded');
 
-            const resolvedValue = isBranchMetric && saccoInfo?.branchesCount !== undefined
-              ? `${saccoInfo.branchesCount}${branchSuffix}`
-              : item.value;
+            const bCount = saccoInfo?.branchesCount ?? 19;
+            const subCount = saccoInfo?.subBranchesCount ?? 0;
+            const branchValue =
+              currentLang === 'fr'
+                ? `${bCount} Agences${subCount > 0 ? ` & ${subCount} Sous-Agences` : ''}`
+                : currentLang === 'rw'
+                  ? `Amashami ${bCount}${subCount > 0 ? ` & Utubande ${subCount}` : ''}`
+                  : `${bCount} Branches${subCount > 0 ? ` & ${subCount} Sub-Branches` : ''}`;
+
+            const yearsCount = Math.max(1, new Date().getFullYear() - (saccoInfo?.yearFounded || 2011));
+            const heritageValue =
+              currentLang === 'fr'
+                ? `${yearsCount} Ans`
+                : currentLang === 'rw'
+                  ? `Imyaka ${yearsCount}`
+                  : `${yearsCount} Years`;
+
+            const resolvedValue = isBranchMetric
+              ? branchValue
+              : isHeritageMetric
+                ? heritageValue
+                : item.value;
+
+            const resolvedDetail =
+              isHeritageMetric && saccoInfo?.yearFounded
+                ? currentLang === 'fr'
+                  ? `Fondée en ${saccoInfo.yearFounded}`
+                  : currentLang === 'rw'
+                    ? `Yashinzwe muri ${saccoInfo.yearFounded}`
+                    : `Founded in ${saccoInfo.yearFounded}`
+                : detail;
 
             return (
               <div
@@ -307,7 +333,7 @@ export const Metrics: React.FC<MetricsProps> = ({
                     {label}
                   </div>
                   <div className="text-[11px] sm:text-xs text-slate-500 mt-0.5 leading-relaxed">
-                    {detail}
+                    {resolvedDetail}
                   </div>
                 </div>
 

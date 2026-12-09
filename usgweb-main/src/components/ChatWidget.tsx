@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { aiApi } from '../services/api';
 import { Language } from '../types';
+import { useDropdownGroup } from '../utils/dropdownOptions';
 
 interface ChatMessage {
   id: string;
@@ -274,6 +275,7 @@ function getLocalKnowledgeAnswer(query: string, lang: Language): { reply: string
 }
 
 export const ChatWidget: React.FC<ChatWidgetProps> = ({ currentLang, onLanguageChange }) => {
+  const sectorOptions = useDropdownGroup('sectors');
   const [isOpen, setIsOpen] = useState(false);
   const [isMinimized, setIsMinimized] = useState(false);
   const [inputMessage, setInputMessage] = useState('');
@@ -844,12 +846,8 @@ export const ChatWidget: React.FC<ChatWidgetProps> = ({ currentLang, onLanguageC
                             onChange={(e) => setInquirySector(e.target.value)}
                             className="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1.5 text-slate-100 focus:outline-none focus:border-emerald-500 text-xs"
                           >
-                            {[
-                              'Busengo', 'Coko', 'Cyabingo', 'Gakenke', 'Gashenyi', 'Janja',
-                              'Kamubuga', 'Karambo', 'Kivuruga', 'Mataba', 'Minazi', 'Mugunga',
-                              'Muhondo', 'Muyongwe', 'Muzo', 'Nemba', 'Ruli', 'Rusasa', 'Rushashi'
-                            ].map((s) => (
-                              <option key={s} value={s}>{s}</option>
+                            {sectorOptions.map((s) => (
+                              <option key={s.id} value={s.key}>{s.key}</option>
                             ))}
                           </select>
                         </div>

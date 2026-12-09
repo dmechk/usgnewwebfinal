@@ -4,6 +4,7 @@ import { Users, Plus, Edit2, Trash2, ShieldCheck, Phone, Check, X, Image as Imag
 import { ImigongoRibbon } from './ImigongoPattern';
 import { ImageUploader } from './ImageUploader';
 import { BestEmployeeCard } from './BestEmployeeCard';
+import { useDropdownGroup, getLocalizedOptionLabel } from '../utils/dropdownOptions';
 
 
 interface BoardAndManagersProps {
@@ -27,7 +28,8 @@ export const BoardAndManagers: React.FC<BoardAndManagersProps> = ({
   employeeOfTheYear,
   onUpdateEmployeeOfTheYear,
 }) => {
-  const [filterCategory, setFilterCategory] = useState<'all' | 'board' | 'manager'>('all');
+  const [filterCategory, setFilterCategory] = useState<string>('all');
+  const leaderCategories = useDropdownGroup('leaderCategories');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingLeader, setEditingLeader] = useState<LeaderMember | null>(null);
 
@@ -136,7 +138,7 @@ export const BoardAndManagers: React.FC<BoardAndManagersProps> = ({
 
           {/* Admin Create Action & Category Filters */}
           <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex items-center gap-1 p-1 bg-white rounded-xl border border-slate-200 shadow-xs">
+            <div className="inline-flex flex-wrap items-center gap-1 p-1 bg-white rounded-xl border border-slate-200 shadow-xs">
               <button
                 type="button"
                 onClick={() => setFilterCategory('all')}
@@ -149,30 +151,19 @@ export const BoardAndManagers: React.FC<BoardAndManagersProps> = ({
                     ? `Bose (${leaders.length})`
                     : `All (${leaders.length})`}
               </button>
-              <button
-                type="button"
-                onClick={() => setFilterCategory('board')}
-                className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-colors ${filterCategory === 'board' ? 'bg-emerald-800 text-white' : 'text-slate-600 hover:text-slate-900'
-                  }`}
-              >
-                {currentLang === 'fr'
-                  ? "Conseil d'Administration"
-                  : currentLang === 'rw'
-                    ? "Inama y'Ubutegetsi"
-                    : 'Board of Directors'}
-              </button>
-              <button
-                type="button"
-                onClick={() => setFilterCategory('manager')}
-                className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-colors ${filterCategory === 'manager' ? 'bg-emerald-800 text-white' : 'text-slate-600 hover:text-slate-900'
-                  }`}
-              >
-                {currentLang === 'fr'
-                  ? 'Équipe de Direction'
-                  : currentLang === 'rw'
-                    ? "Abayobozi b'Imirimo"
-                    : 'Management Team'}
-              </button>
+              {leaderCategories
+                .filter((cat) => leaders.some((l) => l.category === cat.key) || cat.key === 'board' || cat.key === 'manager')
+                .map((cat) => (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => setFilterCategory(cat.key)}
+                    className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-colors ${filterCategory === cat.key ? 'bg-emerald-800 text-white' : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                  >
+                    {getLocalizedOptionLabel(cat, currentLang, cat.labelEn)}
+                  </button>
+                ))}
             </div>
 
             {isAdmin && (
@@ -211,18 +202,24 @@ export const BoardAndManagers: React.FC<BoardAndManagersProps> = ({
                 : currentLang === 'rw'
                   ? leader.qualificationRw || leader.qualificationEn
                   : leader.qualificationEn;
-            const categoryBadge =
+            const matchedCategory = leaderCategories.find((c) => c.key === leader.category);
+            const categoryBadge = getLocalizedOptionLabel(
+              matchedCategory,
+              currentLang,
               leader.category === 'board'
                 ? currentLang === 'fr'
                   ? "Conseil d'Administration"
                   : currentLang === 'rw'
                     ? "Inama y'Ubutegetsi"
                     : 'Board of Directors'
-                : currentLang === 'fr'
-                  ? 'Direction Exécutive'
-                  : currentLang === 'rw'
-                    ? "Ubuyobozi b'Imirimo"
-                    : 'Executive Management';
+                : leader.category === 'manager'
+                  ? currentLang === 'fr'
+                    ? 'Direction Exécutive'
+                    : currentLang === 'rw'
+                      ? "Ubuyobozi b'Imirimo"
+                      : 'Executive Management'
+                  : leader.category
+            );
 
             return (
               <div
@@ -374,11 +371,17 @@ export const BoardAndManagers: React.FC<BoardAndManagersProps> = ({
                   </label>
                   <select
                     value={formCategory}
-                    onChange={(e) => setFormCategory(e.target.value as any)}
+                    onChange={(e) => setFormCategory(e.target.value)}
                     className="w-full px-3.5 py-2 bg-slate-50 border border-slate-300 rounded-lg text-xs sm:text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none"
                   >
-                    <option value="board">Board of Directors</option>
-                    <option value="manager">Executive Management</option>
+                    {leaderCategories.map((cat) => (
+                      <option key={cat.id} value={cat.key}>
+                        {getLocalizedOptionLabel(cat, currentLang, cat.labelEn)}
+                      </option>
+                    ))}
+                    {formCategory && !leaderCategories.some((c) => c.key === formCategory) && (
+                      <option value={formCategory}>{formCategory}</option>
+                    )}
                   </select>
                 </div>
                 <div>

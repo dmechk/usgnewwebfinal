@@ -3,7 +3,12 @@
 const mongoose = require('mongoose');
 const { StatusCodes } = require('http-status-codes');
 const Applicant = require('../models/Applicant');
+const Career = require('../models/Career');
 const AppError = require('../utils/appError');
+const {
+  isCareerDeadlineReached,
+  getEffectiveCareerStatus,
+} = require('../utils/careerStatus');
 const { logAudit } = require('../services/audit.service');
 const { generateApplicationReference } = require('../utils/referenceNumber');
 const {
@@ -99,6 +104,20 @@ async function createApplicant(req, res, next) {
 
     const rawCareerId = careerId || jobId || null;
     const safeCareerId = rawCareerId && mongoose.isValidObjectId(rawCareerId) ? rawCareerId : null;
+
+    if (safeCareerId) {
+      const targetCareer = await Career.findById(safeCareerId);
+      if (targetCareer && getEffectiveCareerStatus(targetCareer) === 'closed') {
+        if (targetCareer.status !== 'closed' && isCareerDeadlineReached(targetCareer.deadline)) {
+          await Career.updateOne({ _id: targetCareer._id }, { $set: { status: 'closed' } });
+        }
+        throw new AppError(
+          'Applications for this vacancy are closed because the deadline has passed or the position was closed.',
+          StatusCodes.BAD_REQUEST,
+          { code: 'CAREER_CLOSED' }
+        );
+      }
+    }
 
     const applicant = await Applicant.create({
       referenceNumber,

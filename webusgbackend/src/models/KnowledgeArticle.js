@@ -12,7 +12,7 @@ const knowledgeArticleSchema = new mongoose.Schema(
     },
     category: {
       type: String,
-      enum: ['services', 'loans', 'savings', 'membership', 'branches', 'ussd', 'governance', 'policies', 'general'],
+      trim: true,
       default: 'general',
       index: true,
     },

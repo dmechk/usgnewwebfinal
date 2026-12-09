@@ -23,6 +23,7 @@ import {
   EmploymentTypeItem,
   QualificationItem,
   EmployeeOfTheYear,
+  DropdownOptionsConfig,
 } from '../types';
 import minecofinLogo from '../assets/images/Minecofin.png';
 import bnrLogo from '../assets/images/bnr logo.png';
@@ -1802,6 +1803,90 @@ export const INITIAL_EMPLOYEE_OF_THE_YEAR: EmployeeOfTheYear = {
   imageUrl: '/src/assets/images/farmers_cooperative_1791989969904.jpg',
   active: true,
 };
+
+export const INITIAL_DROPDOWN_OPTIONS: DropdownOptionsConfig = {
+  productCategories: [
+    { id: 'dd-prod-loans', key: 'loans', labelEn: 'Loans & Credit', labelRw: 'Inguzanyo', labelFr: 'Crédits & Prêts', color: 'emerald', active: true },
+    { id: 'dd-prod-savings', key: 'savings', labelEn: 'Savings Accounts', labelRw: 'Konti yo Kuzigama', labelFr: 'Comptes Épargne', color: 'blue', active: true },
+    { id: 'dd-prod-digital', key: 'digital', labelEn: 'Digital / Mobile Banking', labelRw: 'Ikoranabuhanga (*541#)', labelFr: 'Banque Digitale', color: 'sky', active: true },
+  ],
+  announcementCategories: [
+    { id: 'dd-ann-notice', key: 'notice', labelEn: 'General Notice', labelRw: 'Itangazo Rusange', labelFr: 'Avis Général', color: 'slate', active: true },
+    { id: 'dd-ann-agm', key: 'agm', labelEn: 'AGM Announcement', labelRw: 'Inama Rusange (AGM)', labelFr: 'Assemblée Générale', color: 'blue', active: true },
+    { id: 'dd-ann-dividend', key: 'dividend', labelEn: 'Dividend Declaration', labelRw: 'Inyungu ku Migabane', labelFr: 'Déclaration de Dividendes', color: 'amber', active: true },
+    { id: 'dd-ann-loan', key: 'loan_window', labelEn: 'Loan Window Announcement', labelRw: 'Igihe cyo Gusaba Inguzanyo', labelFr: 'Fenêtre de Crédit', color: 'emerald', active: true },
+  ],
+  momentCategories: [
+    { id: 'dd-mom-award', key: 'award', labelEn: 'National Award & Trophy', labelRw: "Ibihembo n'Indashyikirwa", labelFr: 'Prix & Distinctions', color: 'amber', active: true },
+    { id: 'dd-mom-agm', key: 'agm_dividend', labelEn: 'AGM & Dividend Celebration', labelRw: 'Inyungu & Inama Rusange', labelFr: 'Dividendes & Assemblée', color: 'emerald', active: true },
+    { id: 'dd-mom-branch', key: 'branch_opening', labelEn: 'Branch Opening & Tech Hall', labelRw: 'Ibiro & Ikoranabuhanga', labelFr: 'Agences & Technologies', color: 'blue', active: true },
+    { id: 'dd-mom-community', key: 'community', labelEn: 'Farmer & Community Outreach', labelRw: "Abahinzi n'Abaturage", labelFr: 'Agriculteurs & Communauté', color: 'purple', active: true },
+    { id: 'dd-mom-training', key: 'training', labelEn: 'Training & Financial Literacy', labelRw: 'Amahugurwa & Ubushobozi', labelFr: 'Formation & Capacités', color: 'teal', active: true },
+  ],
+  leaderCategories: [
+    { id: 'dd-lead-board', key: 'board', labelEn: 'Board of Directors', labelRw: "Inama y'Ubutegetsi", labelFr: "Conseil d'Administration", color: 'emerald', active: true },
+    { id: 'dd-lead-manager', key: 'manager', labelEn: 'Executive Management', labelRw: 'Ubuyobozi Bukuru', labelFr: 'Direction Exécutive', color: 'blue', active: true },
+    { id: 'dd-lead-supervisory', key: 'supervisory', labelEn: 'Supervisory Committee', labelRw: 'Komite Ngenzuzi', labelFr: 'Comité de Surveillance', color: 'amber', active: true },
+    { id: 'dd-lead-credit', key: 'credit', labelEn: 'Credit Committee', labelRw: "Komite y'Inguzanyo", labelFr: 'Comité de Crédit', color: 'teal', active: true },
+    { id: 'dd-lead-audit', key: 'audit', labelEn: 'Internal Audit', labelRw: "Ubugenzuzi bw'Imbere", labelFr: 'Audit Interne', color: 'purple', active: true },
+    { id: 'dd-lead-staff', key: 'staff', labelEn: 'Operational Staff', labelRw: 'Abakozi', labelFr: 'Personnel Opérationnel', color: 'slate', active: true },
+  ],
+  inquiryTopics: [
+    { id: 'dd-inq-general', key: 'general', labelEn: 'General Cooperative Inquiry', labelRw: 'Kubaza Amakuru Rusange', labelFr: 'Demande Générale', active: true },
+    { id: 'dd-inq-loan', key: 'loan', labelEn: 'Loan Application & Terms', labelRw: 'Gusaba Inguzanyo & Amabwiriza', labelFr: 'Demande de Prêt & Conditions', active: true },
+    { id: 'dd-inq-savings', key: 'savings', labelEn: 'Fixed Term Deposit & Savings', labelRw: "Kuzigama & Konti y'Igihe Kirekire", labelFr: 'Épargne & Dépôt à Terme', active: true },
+    { id: 'dd-inq-ussd', key: 'ussd', labelEn: 'USSD & Mobile Banking Support', labelRw: 'Ubufasha bwa USSD & Telefoni', labelFr: 'Support USSD & Banque Mobile', active: true },
+    { id: 'dd-inq-leadership', key: 'leadership', labelEn: 'Executive Desk (Manager / Board)', labelRw: "Kuvugana n'Ubuyobozi Bukuru", labelFr: 'Direction Exécutive (Gérant / Conseil)', active: true },
+  ],
+  sectors: [
+    'Gakenke', 'Busengo', 'Coko', 'Cyabingo', 'Gashenyi', 'Janja',
+    'Kamubuga', 'Karambo', 'Kivuruga', 'Mataba', 'Minazi', 'Mugunga',
+    'Muhondo', 'Muyongwe', 'Muzo', 'Nemba', 'Ruli', 'Rusasa', 'Rushashi',
+  ].map((sec) => ({
+    id: `dd-sec-${sec.toLowerCase()}`,
+    key: sec,
+    labelEn: `${sec} Sector`,
+    labelRw: `Umurenge wa ${sec}`,
+    labelFr: `Secteur ${sec}`,
+    active: true,
+  })),
+  departments: [
+    { id: 'dd-dept-it', key: 'Information Technology', labelEn: 'Information Technology', labelRw: 'Ikoranabuhanga (IT)', labelFr: 'Informatique & Systèmes', active: true },
+    { id: 'dd-dept-hr', key: 'Human Resources', labelEn: 'Human Resources', labelRw: 'Abakozi (HR)', labelFr: 'Ressources Humaines', active: true },
+    { id: 'dd-dept-daf', key: 'Finance & Administration', labelEn: 'Finance & Administration (DAF)', labelRw: "Imari n'Ubutegetsi (DAF)", labelFr: 'Finances & Administration (DAF)', active: true },
+    { id: 'dd-dept-md', key: 'Executive Management', labelEn: 'Executive Management (MD)', labelRw: 'Ubuyobozi Bukuru (MD)', labelFr: 'Direction Générale (MD)', active: true },
+    { id: 'dd-dept-media', key: 'Media & Communications', labelEn: 'Media & Communications', labelRw: "Itangazamakuru n'Itumanaho", labelFr: 'Médias & Communication', active: true },
+    { id: 'dd-dept-credit', key: 'Credit & Loans', labelEn: 'Credit & Loans', labelRw: 'Inguzanyo', labelFr: 'Crédit & Prêts', active: true },
+    { id: 'dd-dept-credit-ops', key: 'Credit & Microfinance Operations', labelEn: 'Credit & Microfinance Operations', labelRw: 'Imirimo ya Microfinance', labelFr: 'Opérations Microfinance', active: true },
+    { id: 'dd-dept-ops', key: 'Operations & Branches', labelEn: 'Operations & Branches', labelRw: "Ibikorwa n'Amashami", labelFr: 'Opérations & Agences', active: true },
+    { id: 'dd-dept-audit', key: 'Audit & Governance', labelEn: 'Audit & Governance', labelRw: "Ubugenzuzi n'Imiyoborere", labelFr: 'Audit & Gouvernance', active: true },
+    { id: 'dd-dept-community', key: 'Community Outreach', labelEn: 'Community Outreach', labelRw: 'Imibereho Myiza & Abaturage', labelFr: 'Sensibilisation Communautaire', active: true },
+  ],
+  educationLevels: [
+    { id: 'dd-edu-phd', key: 'PhD / Doctorate', labelEn: 'PhD / Doctorate Degree', labelRw: "Impamyabumenyi y'Ikirenga (PhD)", labelFr: 'Doctorat (PhD)', active: true },
+    { id: 'dd-edu-masters', key: "Master's Degree (MSc/MBA)", labelEn: "Master's Degree (MSc / MBA)", labelRw: "Impamyabumenyi y'Icyiciro cya 3 (Master's)", labelFr: 'Master (MSc / MBA)', active: true },
+    { id: 'dd-edu-a0', key: "Bachelor's Degree (A0)", labelEn: "Bachelor's Degree (A0)", labelRw: "Impamyabumenyi ya Kaminuza (A0)", labelFr: 'Licence / Bac+3 (A0)', active: true },
+    { id: 'dd-edu-cpa', key: 'Professional Certification (CPA/ACCA)', labelEn: 'Professional Certification (CPA/ACCA)', labelRw: "Icyemezo cy'Ubunyamwuga (CPA/ACCA)", labelFr: 'Certification Professionnelle (CPA/ACCA)', active: true },
+    { id: 'dd-edu-a1', key: 'Advanced Diploma (A1)', labelEn: 'Advanced Diploma (A1)', labelRw: 'Impamyabumenyi ya A1', labelFr: 'Diplôme Supérieur (A1)', active: true },
+    { id: 'dd-edu-a2', key: 'Secondary Diploma (A2)', labelEn: 'High School / Secondary (A2)', labelRw: "Amashuri Yisumbuye (A2)", labelFr: 'Diplôme Secondaire (A2)', active: true },
+    { id: 'dd-edu-tvet', key: 'Technical & Vocational (TVET)', labelEn: 'Technical & Vocational (TVET / WDA)', labelRw: 'Imyuga n’Ubumenyingiro (TVET)', labelFr: 'Formation Technique (TVET)', active: true },
+    { id: 'dd-edu-olevel', key: 'Secondary School (O-Level)', labelEn: "O-Level (Tronc Commun / S3)", labelRw: "Icyiciro Rusange (O-Level)", labelFr: 'Tronc Commun (O-Level)', active: true },
+    { id: 'dd-edu-other', key: 'Other Qualification', labelEn: 'Other Relevant Qualification', labelRw: 'Izindi Mpamyabumenyi', labelFr: 'Autre Qualification', active: true },
+  ],
+  aiCategories: [
+    { id: 'dd-ai-general', key: 'general', labelEn: 'General Information', labelRw: 'Amakuru Rusange', labelFr: 'Informations Générales', active: true },
+    { id: 'dd-ai-services', key: 'services', labelEn: 'SACCO Services', labelRw: 'Serivisi za SACCO', labelFr: 'Services SACCO', active: true },
+    { id: 'dd-ai-loans', key: 'loans', labelEn: 'Loans & Credit', labelRw: 'Inguzanyo', labelFr: 'Crédits & Prêts', active: true },
+    { id: 'dd-ai-savings', key: 'savings', labelEn: 'Savings Accounts', labelRw: 'Konti yo Kuzigama', labelFr: 'Comptes Épargne', active: true },
+    { id: 'dd-ai-membership', key: 'membership', labelEn: 'Membership & Shares', labelRw: 'Ubunyamuryango', labelFr: 'Adhésion & Parts', active: true },
+    { id: 'dd-ai-branches', key: 'branches', labelEn: 'Branch Network', labelRw: 'Amashami', labelFr: 'Réseau d’Agences', active: true },
+    { id: 'dd-ai-ussd', key: 'ussd', labelEn: 'USSD & Mobile Banking', labelRw: 'USSD (*541#)', labelFr: 'USSD & Mobile', active: true },
+    { id: 'dd-ai-digital', key: 'digital', labelEn: 'Digital Channels', labelRw: 'Ikoranabuhanga', labelFr: 'Canaux Digitaux', active: true },
+    { id: 'dd-ai-governance', key: 'governance', labelEn: 'Governance & Policies', labelRw: 'Imiyoborere', labelFr: 'Gouvernance & Politiques', active: true },
+    { id: 'dd-ai-contact', key: 'contact', labelEn: 'Contact & Hours', labelRw: 'Aho Batubariza', labelFr: 'Contact & Horaires', active: true },
+  ],
+};
+
 
 
 

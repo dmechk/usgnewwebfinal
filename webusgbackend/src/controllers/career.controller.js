@@ -4,6 +4,10 @@ const { StatusCodes } = require('http-status-codes');
 const Career = require('../models/Career');
 const AppError = require('../utils/appError');
 const { logAudit } = require('../services/audit.service');
+const {
+  isCareerDeadlineReached,
+  getEffectiveCareerStatus,
+} = require('../utils/careerStatus');
 
 async function listCareers(req, res, next) {
   try {
@@ -31,10 +35,28 @@ async function listCareers(req, res, next) {
       Career.countDocuments(filter),
     ]);
 
+    // Auto-close any careers whose deadline has passed
+    const expiredIds = [];
+    const normalizedCareers = careers.map((career) => {
+      const effectiveStatus = getEffectiveCareerStatus(career);
+      if (career.status !== 'closed' && isCareerDeadlineReached(career.deadline)) {
+        expiredIds.push(career._id);
+        career.status = 'closed';
+      }
+      const obj = career.toJSON();
+      obj.status = effectiveStatus;
+      obj.deadlineExpired = isCareerDeadlineReached(career.deadline);
+      return obj;
+    });
+
+    if (expiredIds.length > 0) {
+      await Career.updateMany({ _id: { $in: expiredIds } }, { $set: { status: 'closed' } });
+    }
+
     return res.status(StatusCodes.OK).json({
       success: true,
       data: {
-        careers,
+        careers: normalizedCareers,
         pagination: {
           total,
           page: pageNum,
@@ -56,7 +78,14 @@ async function getCareer(req, res, next) {
         code: 'NOT_FOUND',
       });
     }
-    return res.status(StatusCodes.OK).json({ success: true, data: { career } });
+    if (career.status !== 'closed' && isCareerDeadlineReached(career.deadline)) {
+      career.status = 'closed';
+      await career.save();
+    }
+    const obj = career.toJSON();
+    obj.status = getEffectiveCareerStatus(career);
+    obj.deadlineExpired = isCareerDeadlineReached(career.deadline);
+    return res.status(StatusCodes.OK).json({ success: true, data: { career: obj } });
   } catch (err) {
     return next(err);
   }
@@ -72,8 +101,14 @@ async function createCareer(req, res, next) {
       description,
       requirements,
       deadline,
+      status,
       isPublished,
     } = req.body;
+
+    const parsedDeadline = deadline ? new Date(deadline) : null;
+    const deadlinePassed = isCareerDeadlineReached(parsedDeadline);
+    const resolvedStatus = deadlinePassed ? 'closed' : status === 'closed' ? 'closed' : 'open';
+    const resolvedPublished = isPublished !== undefined ? Boolean(isPublished) : true;
 
     const career = await Career.create({
       title,
@@ -82,9 +117,10 @@ async function createCareer(req, res, next) {
       employmentType: employmentType || 'Full-Time',
       description,
       requirements: Array.isArray(requirements) ? requirements : [],
-      deadline: deadline ? new Date(deadline) : null,
-      isPublished: Boolean(isPublished),
-      publishedAt: isPublished ? new Date() : null,
+      deadline: parsedDeadline,
+      status: resolvedStatus,
+      isPublished: resolvedPublished,
+      publishedAt: resolvedPublished ? new Date() : null,
       createdBy: req.user ? req.user.id : null,
     });
 
@@ -124,6 +160,8 @@ async function updateCareer(req, res, next) {
       description,
       requirements,
       deadline,
+      status,
+      isPublished,
     } = req.body;
 
     if (title) career.title = title;
@@ -133,6 +171,20 @@ async function updateCareer(req, res, next) {
     if (description) career.description = description;
     if (requirements !== undefined) career.requirements = requirements;
     if (deadline !== undefined) career.deadline = deadline ? new Date(deadline) : null;
+    if (isPublished !== undefined) {
+      career.isPublished = Boolean(isPublished);
+      if (career.isPublished && !career.publishedAt) career.publishedAt = new Date();
+    }
+
+    const deadlinePassed = isCareerDeadlineReached(career.deadline);
+    if (status === 'closed' || deadlinePassed) {
+      career.status = 'closed';
+    } else if (status === 'open') {
+      career.status = 'open';
+    } else if (deadline !== undefined && !deadlinePassed && career.status === 'closed') {
+      // Admin extended deadline to a valid future date without forcing closed
+      career.status = 'open';
+    }
 
     await career.save();
 

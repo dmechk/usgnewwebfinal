@@ -117,6 +117,12 @@ const siteSettingsSchema = new mongoose.Schema(
       default: {},
     },
 
+    // System-wide customizable dropdown options (CRUD by Admin)
+    dropdownOptions: {
+      type: mongoose.Schema.Types.Mixed,
+      default: {},
+    },
+
     // Active theme color
     themeColor: {
       type: String,

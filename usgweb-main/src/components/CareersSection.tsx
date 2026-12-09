@@ -44,6 +44,13 @@ import { ApplicantFeedbackModal } from './ApplicantFeedbackModal';
 import { ApplicantDossierModal } from './ApplicantDossierModal';
 import { exportApplicantsToExcel, exportApplicantsToPDF } from '../utils/applicantExport';
 import { applicantsApi } from '../services/api';
+import { useDropdownGroup, getLocalizedOptionLabel } from '../utils/dropdownOptions';
+import {
+  getCareerStatusInfo,
+  isCareerClosed,
+  isCareerDeadlineReached,
+  normalizeCareerDeadline,
+} from '../utils/careerStatus';
 
 interface CareersSectionProps {
   currentLang: Language;
@@ -92,6 +99,7 @@ export const CareersSection: React.FC<CareersSectionProps> = ({
   employeeOfTheYear,
   onUpdateEmployeeOfTheYear,
 }) => {
+  const departmentOptions = useDropdownGroup('departments');
   const role = (userRole || '').toUpperCase();
   const isHR = role === 'ADMIN_HR';
   const isDAF = role === 'DAF';
@@ -329,6 +337,16 @@ export const CareersSection: React.FC<CareersSectionProps> = ({
 
   const handleInPageApplySubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    const matchedJob = jobPostings.find((j) => j.id === applySelectedJobId);
+    const jobStatusInfo = getCareerStatusInfo(matchedJob);
+    if (matchedJob && jobStatusInfo.isClosed) {
+      setApplyErrorMsg(
+        jobStatusInfo.reason === 'deadline_reached'
+          ? `Applications for "${matchedJob.titleEn}" are closed because the deadline (${matchedJob.deadline}) has passed.`
+          : `Applications for "${matchedJob.titleEn}" are currently closed.`
+      );
+      return;
+    }
     if (!applyFullName.trim() || !applyPhone.trim()) {
       setApplyErrorMsg('Please fill in candidate full name and phone number.');
       return;
@@ -338,7 +356,6 @@ export const CareersSection: React.FC<CareersSectionProps> = ({
       return;
     }
 
-    const matchedJob = jobPostings.find((j) => j.id === applySelectedJobId);
     const resolvedTitle = matchedJob
       ? currentLang === 'fr'
         ? matchedJob.titleFr || matchedJob.titleEn
@@ -425,8 +442,8 @@ export const CareersSection: React.FC<CareersSectionProps> = ({
     setFormLocation(job.location);
     setFormType(job.employmentType);
     setFormSalary(job.salaryRange || 'Competitive SACCO Scale');
-    setFormDeadline(job.deadline);
-    setFormStatus(job.status);
+    setFormDeadline(normalizeCareerDeadline(job.deadline) || job.deadline);
+    setFormStatus(isCareerClosed(job) ? 'closed' : job.status);
     setFormDescEn(job.descriptionEn);
     setFormDescRw(job.descriptionRw);
     setFormReqsEn(job.requirementsEn.join('\n'));
@@ -471,7 +488,7 @@ export const CareersSection: React.FC<CareersSectionProps> = ({
         employmentType: formType,
         salaryRange: formSalary,
         deadline: formDeadline,
-        status: formStatus,
+        status: isCareerDeadlineReached(formDeadline) ? 'closed' : formStatus,
         descriptionEn: formDescEn,
         descriptionRw: formDescRw || formDescEn,
         requirementsEn: reqsEnArray,
@@ -489,7 +506,7 @@ export const CareersSection: React.FC<CareersSectionProps> = ({
         employmentType: formType,
         salaryRange: formSalary,
         deadline: formDeadline,
-        status: formStatus,
+        status: isCareerDeadlineReached(formDeadline) ? 'closed' : formStatus,
         descriptionEn: formDescEn,
         descriptionRw: formDescRw || formDescEn,
         requirementsEn: reqsEnArray,
@@ -600,10 +617,18 @@ export const CareersSection: React.FC<CareersSectionProps> = ({
     }
     if (selectedDepartment !== 'all') {
       const deptEn = job.departmentEn.toLowerCase();
-      if (selectedDepartment === 'credit' && !deptEn.includes('credit')) return false;
-      if (selectedDepartment === 'technology' && !deptEn.includes('it') && !deptEn.includes('tech')) return false;
-      if (selectedDepartment === 'audit' && !deptEn.includes('audit')) return false;
-      if (selectedDepartment === 'community' && !deptEn.includes('outreach') && !deptEn.includes('member')) return false;
+      const target = selectedDepartment.toLowerCase();
+      if (target === 'credit' && !deptEn.includes('credit')) return false;
+      else if (target === 'technology' && !deptEn.includes('it') && !deptEn.includes('tech')) return false;
+      else if (target === 'audit' && !deptEn.includes('audit')) return false;
+      else if (target === 'community' && !deptEn.includes('outreach') && !deptEn.includes('member')) return false;
+      else if (
+        !['credit', 'technology', 'audit', 'community'].includes(target) &&
+        !deptEn.includes(target) &&
+        !target.includes(deptEn)
+      ) {
+        return false;
+      }
     }
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
@@ -1092,11 +1117,14 @@ export const CareersSection: React.FC<CareersSectionProps> = ({
                       required
                       className="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl font-medium focus:bg-white focus:outline-hidden cursor-pointer"
                     >
-                      {jobPostings.map((j) => (
-                        <option key={j.id} value={j.id}>
-                          {currentLang === 'fr' ? (j.titleFr || j.titleEn) : currentLang === 'rw' ? j.titleRw : j.titleEn} ({currentLang === 'fr' ? (j.departmentFr || j.departmentEn) : currentLang === 'rw' ? j.departmentRw : j.departmentEn}) - {j.location}
-                        </option>
-                      ))}
+                      {jobPostings.map((j) => {
+                        const jStatus = getCareerStatusInfo(j);
+                        return (
+                          <option key={j.id} value={j.id} disabled={jStatus.isClosed}>
+                            {currentLang === 'fr' ? (j.titleFr || j.titleEn) : currentLang === 'rw' ? j.titleRw : j.titleEn} ({currentLang === 'fr' ? (j.departmentFr || j.departmentEn) : currentLang === 'rw' ? j.departmentRw : j.departmentEn}) - {j.location}{jStatus.isClosed ? ' [Closed]' : ''}
+                          </option>
+                        );
+                      })}
                     </select>
                   </div>
 
@@ -1335,12 +1363,20 @@ export const CareersSection: React.FC<CareersSectionProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">Department</label>
-                  <input
-                    type="text"
+                  <select
                     value={formDepartmentEn}
                     onChange={(e) => setFormDepartmentEn(e.target.value)}
                     className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs sm:text-sm"
-                  />
+                  >
+                    {departmentOptions.map((dept) => (
+                      <option key={dept.id} value={dept.key}>
+                        {getLocalizedOptionLabel(dept, currentLang, dept.labelEn)}
+                      </option>
+                    ))}
+                    {formDepartmentEn && !departmentOptions.some((d) => d.key === formDepartmentEn) && (
+                      <option value={formDepartmentEn}>{formDepartmentEn}</option>
+                    )}
+                  </select>
                 </div>
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">Employment Type</label>
@@ -1401,9 +1437,20 @@ export const CareersSection: React.FC<CareersSectionProps> = ({
                   <input
                     type="date"
                     value={formDeadline}
-                    onChange={(e) => setFormDeadline(e.target.value)}
+                    onChange={(e) => {
+                      const nextDate = e.target.value;
+                      setFormDeadline(nextDate);
+                      if (isCareerDeadlineReached(nextDate)) {
+                        setFormStatus('closed');
+                      }
+                    }}
                     className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs sm:text-sm"
                   />
+                  {isCareerDeadlineReached(formDeadline) && (
+                    <span className="text-[11px] font-semibold text-rose-600 block mt-1">
+                      Deadline passed — vacancy status will remain Closed until a future date is selected.
+                    </span>
+                  )}
                 </div>
               </div>
 
@@ -1477,7 +1524,7 @@ export const CareersSection: React.FC<CareersSectionProps> = ({
                   <Briefcase className="w-5 h-5" />
                 </div>
                 <div>
-                  <div className="text-xl font-extrabold text-slate-900">{jobPostings.filter((j) => j.status === 'open').length}</div>
+                  <div className="text-xl font-extrabold text-slate-900">{jobPostings.filter((j) => !isCareerClosed(j)).length}</div>
                   <div className="text-xs text-slate-500 font-medium">Active Openings</div>
                 </div>
               </div>
@@ -1546,10 +1593,11 @@ export const CareersSection: React.FC<CareersSectionProps> = ({
                   className="px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-800 focus:bg-white focus:outline-hidden"
                 >
                   <option value="all">All Departments</option>
-                  <option value="credit">Credit &amp; Operations</option>
-                  <option value="technology">IT &amp; Digital Banking</option>
-                  <option value="audit">Audit &amp; Compliance</option>
-                  <option value="community">Community Outreach</option>
+                  {departmentOptions.map((dept) => (
+                    <option key={dept.id} value={dept.key}>
+                      {getLocalizedOptionLabel(dept, currentLang, dept.labelEn)}
+                    </option>
+                  ))}
                 </select>
               </div>
             </div>
@@ -1579,7 +1627,8 @@ export const CareersSection: React.FC<CareersSectionProps> = ({
                 {filteredJobs.map((job) => {
                   const badge = getEmploymentBadge(job.employmentType);
                   const isExpanded = expandedJobId === job.id;
-                  const isClosed = job.status === 'closed';
+                  const statusInfo = getCareerStatusInfo(job);
+                  const isClosed = statusInfo.isClosed;
                   const jobAppCount = jobApplications.filter(
                     (a) =>
                       String(a.jobId ?? '') === String(job.id ?? '') ||
@@ -1612,7 +1661,7 @@ export const CareersSection: React.FC<CareersSectionProps> = ({
 
                           {isClosed ? (
                             <span className="bg-red-100 text-red-800 text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider">
-                              Closed
+                              {statusInfo.reason === 'deadline_reached' ? 'Closed · Deadline Reached' : 'Closed'}
                             </span>
                           ) : (
                             <span className="bg-emerald-100 text-emerald-800 text-[10px] font-bold px-2.5 py-0.5 rounded-full uppercase tracking-wider flex items-center gap-1">
@@ -1649,8 +1698,13 @@ export const CareersSection: React.FC<CareersSectionProps> = ({
                             <span className="truncate">{job.location}</span>
                           </div>
                           <div className="flex items-center gap-1.5">
-                            <Calendar className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                            <span>Deadline: <strong className="text-slate-700 font-medium">{job.deadline}</strong></span>
+                            <Calendar className={`w-3.5 h-3.5 shrink-0 ${statusInfo.isExpired ? 'text-red-500' : 'text-emerald-600'}`} />
+                            <span>
+                              Deadline:{' '}
+                              <strong className={`font-medium ${statusInfo.isExpired ? 'text-red-600' : 'text-slate-700'}`}>
+                                {normalizeCareerDeadline(job.deadline) || job.deadline}
+                              </strong>
+                            </span>
                           </div>
                         </div>
 
@@ -1768,16 +1822,21 @@ export const CareersSection: React.FC<CareersSectionProps> = ({
 
                             <button
                               type="button"
-                              onClick={() =>
-                                onUpdateJobPosting &&
+                              onClick={() => {
+                                if (!onUpdateJobPosting) return;
+                                if (isClosed && statusInfo.isExpired) {
+                                  alert(`This vacancy's deadline (${job.deadline}) has passed. Please click Edit to set a future deadline date before reopening applications.`);
+                                  openEditModal(job);
+                                  return;
+                                }
                                 onUpdateJobPosting(job.id, {
-                                  status: job.status === 'open' ? 'closed' : 'open',
-                                })
-                              }
+                                  status: isClosed ? 'open' : 'closed',
+                                });
+                              }}
                               className="px-2 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 rounded-lg text-[11px] font-bold transition-colors cursor-pointer"
                               title="Toggle Status"
                             >
-                              {job.status === 'open' ? 'Close' : 'Open'}
+                              {isClosed ? 'Open' : 'Close'}
                             </button>
 
                             <button

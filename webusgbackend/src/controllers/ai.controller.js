@@ -40,14 +40,22 @@ async function chat(req, res, next) {
     try {
       const settings = await SiteSettings.findOne({ key: 'global' }).lean();
       if (settings?.aiConfig?.enabled === false) {
+        const livePhone = settings?.saccoInfo?.phone || DEFAULT_AI_CONFIG.officialContact.phone;
+        const liveEmail = settings?.saccoInfo?.email || DEFAULT_AI_CONFIG.officialContact.email;
         return res.status(StatusCodes.OK).json({
           success: true,
           data: {
-            reply: 'The Ubumwe SACCO digital assistant is currently undergoing scheduled maintenance. Please reach our official customer desk directly at 0786422080 or ubumwesaccogakenke@gmail.com.',
+            reply: `The Ubumwe SACCO digital assistant is currently undergoing scheduled maintenance. Please reach our official customer desk directly at ${livePhone} or ${liveEmail}.`,
             isEscalated: true,
             language: preferredLanguage || 'en',
             sourcesUsed: [],
-            officialContact: DEFAULT_AI_CONFIG.officialContact,
+            officialContact: {
+              ...DEFAULT_AI_CONFIG.officialContact,
+              phone: livePhone,
+              email: liveEmail,
+              whatsapp: settings?.saccoInfo?.whatsapp || DEFAULT_AI_CONFIG.officialContact.whatsapp,
+              headquarters: settings?.saccoInfo?.headquarters || DEFAULT_AI_CONFIG.officialContact.headquarters,
+            },
           },
         });
       }

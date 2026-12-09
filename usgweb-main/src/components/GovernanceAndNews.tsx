@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Language, Announcement, CommunityImpactStory } from '../types';
 import { TRANSLATIONS } from '../i18n/translations';
 import { ANNOUNCEMENTS, TESTIMONIALS, SACCO_IMAGES, SACCO_INFO } from '../data/saccoData';
+import { useDropdownGroup, getLocalizedOptionLabel } from '../utils/dropdownOptions';
 import { ShieldCheck, Calendar, ArrowRight, ArrowLeft, UserCheck, X, Phone, Mail, Plus, Edit2, Trash2, ImageIcon, Sparkles, Bell, Printer } from 'lucide-react';
 import { ImigongoRibbon } from './ImigongoPattern';
 import { ImageUploader } from './ImageUploader';
@@ -34,7 +35,13 @@ export const GovernanceAndNews: React.FC<GovernanceAndNewsProps> = ({
   onDeleteCommunityStory,
 }) => {
   const [selectedAnnouncement, setSelectedAnnouncement] = useState<Announcement | null>(null);
+  const announcementCategories = useDropdownGroup('announcementCategories');
   const t = TRANSLATIONS[currentLang];
+
+  const getAnnouncementCategoryLabel = (catKey: string) => {
+    const matched = announcementCategories.find((o) => o.key === catKey);
+    return getLocalizedOptionLabel(matched, currentLang, catKey.replace('_', ' '));
+  };
 
   // Inline quick-edit state for image change
   const [quickEditId, setQuickEditId] = useState<string | null>(null);
@@ -139,7 +146,7 @@ export const GovernanceAndNews: React.FC<GovernanceAndNewsProps> = ({
                       )}
                       {/* Category badge */}
                       <span className={`absolute top-3 left-3 text-[10px] font-bold uppercase px-2.5 py-1 rounded-full ${getCategoryColor(ann.category)}`}>
-                        {ann.category.replace('_', ' ')}
+                        {getAnnouncementCategoryLabel(ann.category)}
                       </span>
                       {/* Admin overlay */}
                       {isAdmin && (

@@ -362,6 +362,8 @@ export const careersApi = {
           description: string;
           requirements: string[];
           deadline?: string;
+          status?: 'open' | 'closed';
+          deadlineExpired?: boolean;
           isPublished: boolean;
           publishedAt?: string;
           createdAt: string;
@@ -383,6 +385,7 @@ export const careersApi = {
     description: string;
     requirements?: string[];
     deadline?: string;
+    status?: 'open' | 'closed';
     isPublished?: boolean;
   }) {
     return request<{ success: boolean; message: string; data: { career: any } }>('/careers', {

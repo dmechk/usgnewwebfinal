@@ -3,7 +3,9 @@ import {
   ArrowLeft, Briefcase, User, Phone, Mail, IdCard,
   MapPin, GraduationCap, FileText, Upload, CheckCircle2, AlertCircle, Send
 } from 'lucide-react';
-import type { JobPosting, JobApplication } from '../types';
+import type { JobPosting, JobApplication, Language } from '../types';
+import { useDropdownGroup, getLocalizedOptionLabel } from '../utils/dropdownOptions';
+import { getCareerStatusInfo } from '../utils/careerStatus';
 
 interface JobApplyPageProps {
   job: JobPosting | null;
@@ -20,7 +22,10 @@ export const JobApplyPage: React.FC<JobApplyPageProps> = ({
   onBack,
   onSubmit,
 }) => {
+  const educationOptions = useDropdownGroup('educationLevels');
+  const lang = (currentLang === 'fr' || currentLang === 'rw' ? currentLang : 'en') as Language;
   const selectedJob = job || jobPostings[0] || null;
+  const selectedStatus = getCareerStatusInfo(selectedJob);
 
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -69,6 +74,14 @@ export const JobApplyPage: React.FC<JobApplyPageProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (selectedJob && selectedStatus.isClosed) {
+      setErrorMsg(
+        selectedStatus.reason === 'deadline_reached'
+          ? 'Applications for this vacancy are closed because the deadline has passed.'
+          : 'This vacancy is closed and is no longer accepting applications.'
+      );
+      return;
+    }
     if (!fullName.trim() || !phone.trim()) {
       setErrorMsg('Full name and phone number are required.');
       return;
@@ -166,7 +179,32 @@ export const JobApplyPage: React.FC<JobApplyPageProps> = ({
           )}
         </div>
 
-        {/* Form */}
+        {/* Form or Closed Notice */}
+        {selectedJob && selectedStatus.isClosed ? (
+          <div className="bg-white rounded-3xl shadow-xl border border-rose-200 p-8 sm:p-12 text-center space-y-4">
+            <div className="w-16 h-16 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mx-auto">
+              <AlertCircle className="w-8 h-8" />
+            </div>
+            <h2 className="text-2xl font-black text-slate-900">
+              {selectedStatus.reason === 'deadline_reached'
+                ? 'Application Deadline Reached'
+                : 'Position Closed'}
+            </h2>
+            <p className="text-sm text-slate-600 max-w-md mx-auto">
+              {selectedStatus.reason === 'deadline_reached'
+                ? `The application deadline (${selectedJob.deadline}) for "${jobTitle}" has passed. Applications are now closed.`
+                : `"${jobTitle}" is currently closed and no longer accepting applications.`}
+            </p>
+            <button
+              type="button"
+              onClick={onBack}
+              className="inline-flex items-center gap-2 px-6 py-3 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-xl text-sm cursor-pointer"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              Back to Open Vacancies
+            </button>
+          </div>
+        ) : (
         <form onSubmit={handleSubmit} className="bg-white rounded-3xl shadow-xl border border-slate-100 overflow-hidden">
 
           {/* Section: Personal Info */}
@@ -251,15 +289,14 @@ export const JobApplyPage: React.FC<JobApplyPageProps> = ({
                   onChange={e => setEducation(e.target.value)}
                   className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-400 text-sm font-medium text-slate-800 bg-white"
                 >
-                  <option>Certificate / A2</option>
-                  <option>Diploma / A1</option>
-                  <option>Bachelor's Degree (A0) in Finance & Banking</option>
-                  <option>Bachelor's Degree (A0) in Accounting & Finance</option>
-                  <option>Bachelor's Degree (A0) in Business Administration</option>
-                  <option>Bachelor's Degree (A0) in Economics</option>
-                  <option>Bachelor's Degree (A0) in Computer Science / IT</option>
-                  <option>Master's Degree</option>
-                  <option>Other</option>
+                  {educationOptions.map((edu) => (
+                    <option key={edu.id} value={edu.key}>
+                      {getLocalizedOptionLabel(edu, lang, edu.labelEn)}
+                    </option>
+                  ))}
+                  {education && !educationOptions.some((e) => e.key === education) && (
+                    <option value={education}>{education}</option>
+                  )}
                 </select>
               </div>
               <div>
@@ -349,6 +386,7 @@ export const JobApplyPage: React.FC<JobApplyPageProps> = ({
             </button>
           </div>
         </form>
+        )}
       </div>
     </div>
   );

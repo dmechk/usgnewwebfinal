@@ -37,7 +37,7 @@ const faqSchema = new mongoose.Schema(
     },
     category: {
       type: String,
-      enum: ['membership', 'savings', 'loans', 'digital', 'branches', 'contact', 'general'],
+      trim: true,
       default: 'general',
       index: true,
     },

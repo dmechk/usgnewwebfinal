@@ -59,6 +59,12 @@ const careerSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    status: {
+      type: String,
+      enum: ['open', 'closed'],
+      default: 'open',
+      index: true,
+    },
     isPublished: {
       type: Boolean,
       default: false,

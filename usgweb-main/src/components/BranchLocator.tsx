@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Language, BranchOutpost } from '../types';
+import { Language, BranchOutpost, SaccoContactInfo } from '../types';
 import { TRANSLATIONS } from '../i18n/translations';
 import { BRANCHES_DATA, SACCO_INFO } from '../data/saccoData';
 import { MapPin, Phone, Clock, Search, Building2, CheckCircle2, Navigation, Edit2, ExternalLink, Globe } from 'lucide-react';
@@ -11,6 +11,7 @@ export const GAKENKE_MAP_DIRECTIONS_URL =
 interface BranchLocatorProps {
   currentLang: Language;
   branches?: BranchOutpost[];
+  saccoInfo?: SaccoContactInfo;
   isAdmin?: boolean;
   onOpenAdminConsole?: (tab?: string) => void;
 }
@@ -18,12 +19,14 @@ interface BranchLocatorProps {
 export const BranchLocator: React.FC<BranchLocatorProps> = ({
   currentLang,
   branches = BRANCHES_DATA,
+  saccoInfo = SACCO_INFO,
   isAdmin = false,
   onOpenAdminConsole,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [mapMode, setMapMode] = useState<'google' | 'grid'>('google');
   const activeBranches = branches && branches.length > 0 ? branches : BRANCHES_DATA;
+  const subBranchesTotal = activeBranches.reduce((acc, b) => acc + (b.subBranches?.length || 0), 0);
   const [selectedBranch, setSelectedBranch] = useState<BranchOutpost>(activeBranches[0] || BRANCHES_DATA[0]);
   const t = TRANSLATIONS[currentLang];
 
@@ -65,10 +68,10 @@ export const BranchLocator: React.FC<BranchLocatorProps> = ({
               <Building2 className="w-4 h-4 text-emerald-700" />
               <span>
                 {currentLang === 'fr'
-                  ? 'Au service des 19 Secteurs du District de Gakenke'
+                  ? `Au service des ${saccoInfo.sectorsCovered || 19} Secteurs (${activeBranches.length} Agences${subBranchesTotal > 0 ? ` · ${subBranchesTotal} Sous-Agences` : ''})`
                   : currentLang === 'rw'
-                  ? 'Dukorera mu Mirenge 19 ya Gakenke'
-                  : 'Serving 19 Sectors in Gakenke District'}
+                  ? `Dukorera mu Mirenge ${saccoInfo.sectorsCovered || 19} (Amashami ${activeBranches.length}${subBranchesTotal > 0 ? ` · Utubande ${subBranchesTotal}` : ''})`
+                  : `Serving ${saccoInfo.sectorsCovered || 19} Sectors (${activeBranches.length} Branches${subBranchesTotal > 0 ? ` · ${subBranchesTotal} Sub-Branches` : ''})`}
               </span>
             </div>
             <h2 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-slate-900 tracking-tight" style={{ textWrap: 'balance' }}>
@@ -80,7 +83,7 @@ export const BranchLocator: React.FC<BranchLocatorProps> = ({
             </h2>
             <p className="text-slate-600 mt-2 text-sm sm:text-base max-w-3xl">
               {t.branches.subtitle} · {currentLang === 'fr' ? 'Ligne Centrale :' : currentLang === 'rw' ? 'Telefone Rusange :' : 'Central Support Line:'}{' '}
-              <strong className="text-slate-900 font-mono-numbers">{SACCO_INFO.phone}</strong>
+              <strong className="text-slate-900 font-mono-numbers">{saccoInfo.phone}</strong>
             </p>
           </div>
 
