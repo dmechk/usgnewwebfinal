@@ -350,7 +350,7 @@ export const Footer: React.FC<FooterProps> = ({
 
         {/* Copyright & Disclaimer */}
         <div className="pt-2 border-t border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-4 text-[11px] text-slate-400">
-          <p>© {new Date().getFullYear()} {saccoInfo.name}. All Rights Reserved. Developed by DmechTech Ltd.</p>
+          <p>© {new Date().getFullYear()} {saccoInfo.name}. All Rights Reserved. Developed by DmechackTech Ltd.</p>
           <div className="flex items-center gap-4 text-slate-400">
             <span>District: {saccoInfo.district}</span>
             <span>·</span>
