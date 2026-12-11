@@ -747,10 +747,10 @@ export const ContactSection: React.FC<ContactSectionProps> = ({
                         <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
                         <span>
                           {currentLang === 'fr'
-                            ? `Envoi directement à ${officialEmail}...`
+                            ? 'Envoi en cours...'
                             : currentLang === 'rw'
-                              ? `Kohereza kuri ${officialEmail}...`
-                              : `Sending directly to ${officialEmail}...`}
+                              ? 'Kohereza...'
+                              : 'Submitting...'}
                         </span>
                       </>
                     ) : (
@@ -758,10 +758,10 @@ export const ContactSection: React.FC<ContactSectionProps> = ({
                         <Send className="w-3.5 h-3.5" />
                         <span>
                           {currentLang === 'fr'
-                            ? `Envoyer directement à ${officialEmail}`
+                            ? 'Envoyer'
                             : currentLang === 'rw'
-                              ? `Ohereza kuri ${officialEmail}`
-                              : `Submit Inquiry Directly to ${officialEmail}`}
+                              ? 'Ohereza'
+                              : 'Submit'}
                         </span>
                       </>
                     )}

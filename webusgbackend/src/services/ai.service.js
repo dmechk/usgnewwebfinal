@@ -6,7 +6,7 @@ const FAQ = require('../models/FAQ');
 const SiteSettings = require('../models/SiteSettings');
 const Inquiry = require('../models/Inquiry');
 const AIChatSession = require('../models/AIChatSession');
-const generateReferenceNumber = require('../utils/referenceNumber');
+const { generateInquiryReference } = require('../utils/referenceNumber');
 const env = require('../config/env');
 
 // Verified fallback institutional knowledge (always present even if DB is empty)
@@ -749,7 +749,7 @@ async function processChatMessage({ message, sessionId, preferredLanguage, ipAdd
  * Creates an official member support inquiry from chat escalation.
  */
 async function createEscalationInquiry({ name, phone, email, subject, message, sector, sessionId }) {
-  const refNum = generateReferenceNumber('INQ');
+  const refNum = await generateInquiryReference(Inquiry);
 
   const inquiry = await Inquiry.create({
     referenceNumber: refNum,
