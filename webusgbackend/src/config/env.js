@@ -114,7 +114,7 @@ const env = Object.freeze({
   JWT_AUDIENCE: process.env.JWT_AUDIENCE || 'webusg-client',
   BCRYPT_SALT_ROUNDS: bcryptSaltRounds,
   CORS_ORIGINS: parseOrigins(process.env.CORS_ORIGINS),
-  AUTH_RATE_LIMIT_WINDOW_MS: parsePositiveInt(process.env.AUTH_RATE_LIMIT_WINDOW_MS, 15 * 60 * 1000),
+  AUTH_RATE_LIMIT_WINDOW_MS: parsePositiveInt(process.env.AUTH_RATE_LIMIT_WINDOW_MS, 3 * 60 * 1000),
   AUTH_RATE_LIMIT_MAX: parsePositiveInt(process.env.AUTH_RATE_LIMIT_MAX, 10),
   JSON_BODY_LIMIT: process.env.JSON_BODY_LIMIT || '100kb',
   SMTP_HOST: process.env.SMTP_HOST || null,

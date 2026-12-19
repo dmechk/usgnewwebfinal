@@ -8,8 +8,6 @@ const authService = require('../services/auth.service');
 const { getPermissionsForRole, getDashboardForRole, ROLE_LIST, ROLE_PERMISSIONS, ROLES } = require('../config/roles');
 const { logAudit } = require('../services/audit.service');
 const { signAccessToken } = require('../utils/jwt');
-const { sendStaffOnboardingEmail } = require('../services/email.service');
-const env = require('../config/env');
 
 async function signin(req, res, next) {
   try {
@@ -244,6 +242,133 @@ async function activateAccount(req, res, next) {
   }
 }
 
+async function updateProfile(req, res, next) {
+  try {
+    const user = await User.findById(req.user.id);
+    if (!user) {
+      throw new AppError('User not found', StatusCodes.NOT_FOUND, {
+        code: 'USER_NOT_FOUND',
+      });
+    }
+
+    const { name, phone, profilePhoto } = req.body;
+    const updatedFields = [];
+
+    if (typeof name === 'string') {
+      const trimmed = name.trim();
+      if (!trimmed || trimmed.length > 120) {
+        throw new AppError('Name must be between 1 and 120 characters', StatusCodes.BAD_REQUEST, {
+          code: 'INVALID_NAME',
+        });
+      }
+      user.name = trimmed;
+      updatedFields.push('name');
+    }
+
+    if (typeof phone === 'string') {
+      const trimmedPhone = phone.trim();
+      if (trimmedPhone.length > 30) {
+        throw new AppError('Phone must be at most 30 characters', StatusCodes.BAD_REQUEST, {
+          code: 'INVALID_PHONE',
+        });
+      }
+      user.phone = trimmedPhone;
+      updatedFields.push('phone');
+    }
+
+    if (typeof profilePhoto === 'string') {
+      const trimmedPhoto = profilePhoto.trim();
+      const isValidPhoto =
+        trimmedPhoto === '' ||
+        trimmedPhoto.startsWith('/uploads/') ||
+        trimmedPhoto.startsWith('https://') ||
+        trimmedPhoto.startsWith('http://') ||
+        trimmedPhoto.startsWith('data:image/');
+      if (!isValidPhoto || trimmedPhoto.length > 500000) {
+        throw new AppError('Invalid profile photo format or size exceeds limit', StatusCodes.BAD_REQUEST, {
+          code: 'INVALID_PROFILE_PHOTO',
+        });
+      }
+      user.profilePhoto = trimmedPhoto;
+      updatedFields.push('profilePhoto');
+    }
+
+    await user.save();
+
+    await logAudit({
+      actor: user,
+      action: 'PROFILE_UPDATED',
+      resourceType: 'User',
+      resourceId: user.id,
+      metadata: { updatedFields },
+      req,
+    });
+
+    const publicUser = toPublicUser(user);
+    const userWithRbac = {
+      ...publicUser,
+      permissions: getPermissionsForRole(publicUser.role),
+      dashboardUrl: getDashboardForRole(publicUser.role),
+    };
+
+    return res.status(StatusCodes.OK).json({
+      success: true,
+      message: 'Profile updated successfully',
+      data: { user: userWithRbac },
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+async function uploadProfilePhoto(req, res, next) {
+  try {
+    if (!req.file) {
+      throw new AppError('No profile image file provided', StatusCodes.BAD_REQUEST, {
+        code: 'MISSING_FILE',
+      });
+    }
+
+    const user = await User.findById(req.user.id);
+    if (!user) {
+      throw new AppError('User not found', StatusCodes.NOT_FOUND, {
+        code: 'USER_NOT_FOUND',
+      });
+    }
+
+    const fileUrl = `/uploads/avatars/${req.file.filename}`;
+    user.profilePhoto = fileUrl;
+    await user.save();
+
+    await logAudit({
+      actor: user,
+      action: 'PROFILE_PHOTO_UPDATED',
+      resourceType: 'User',
+      resourceId: user.id,
+      metadata: { fileUrl },
+      req,
+    });
+
+    const publicUser = toPublicUser(user);
+    const userWithRbac = {
+      ...publicUser,
+      permissions: getPermissionsForRole(publicUser.role),
+      dashboardUrl: getDashboardForRole(publicUser.role),
+    };
+
+    return res.status(StatusCodes.OK).json({
+      success: true,
+      message: 'Profile photo updated successfully',
+      data: {
+        fileUrl,
+        user: userWithRbac,
+      },
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
 async function getRolesAndPermissions(req, res) {
   return res.status(StatusCodes.OK).json({
     success: true,
@@ -261,6 +386,8 @@ module.exports = {
   me,
   changePassword,
   activateAccount,
+  updateProfile,
+  uploadProfilePhoto,
   getRolesAndPermissions,
 };
 

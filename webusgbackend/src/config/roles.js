@@ -69,6 +69,7 @@ const PERMISSIONS = Object.freeze({
   REPORTS_GALLERY_NEWS: 'reports:gallery-news:read',
   REPORTS_RECRUITMENT: 'reports:recruitment:read',
   REPORTS_CAREERS: 'reports:careers:read',
+  REPORTS_LOANS: 'reports:loans:read',
   REPORTS_OVERVIEW: 'reports:overview:read',
 
   // Audit Logs
@@ -100,17 +101,36 @@ const PERMISSIONS = Object.freeze({
   AI_MANAGE: 'ai:manage',
 });
 
-// Role to permissions mapping: all roles are granted full system-wide CRUD access
+const READ_ONLY_ROLES = Object.freeze([ROLES.MD]);
+
+// Role to permissions mapping aligned with strict UBUMWE SACCO departmental RBAC
 const ALL_PERMISSIONS_SET = Object.freeze([
   '*',
   ...Object.values(PERMISSIONS),
 ]);
 
+const RECRUITMENT_HR_PERMISSIONS = Object.freeze([
+  PERMISSIONS.APPLICANTS_READ,
+  PERMISSIONS.APPLICANTS_REVIEW,
+  PERMISSIONS.APPLICANTS_STATUS_UPDATE,
+  PERMISSIONS.APPLICANTS_FEEDBACK_CREATE,
+  PERMISSIONS.APPLICANTS_MESSAGES_READ,
+  PERMISSIONS.APPLICANTS_MESSAGES_CREATE,
+  PERMISSIONS.CAREERS_READ,
+  PERMISSIONS.CAREERS_CREATE,
+  PERMISSIONS.CAREERS_UPDATE,
+  PERMISSIONS.CAREERS_DELETE,
+  PERMISSIONS.CAREERS_PUBLISH,
+  PERMISSIONS.REPORTS_READ,
+  PERMISSIONS.REPORTS_RECRUITMENT,
+  PERMISSIONS.REPORTS_CAREERS,
+]);
+
 const ROLE_PERMISSIONS = Object.freeze({
-  // Super admin has full access
+  // Super admin (Admin IT) has full system access
   [ROLES.ADMIN_IT]: ALL_PERMISSIONS_SET,
 
-  // Gallery & News admin – can manage galleries and news
+  // Admin Media – strictly 13 content, media, publicity, inquiry & AI modules
   [ROLES.ADMIN]: [
     PERMISSIONS.GALLERY_READ,
     PERMISSIONS.GALLERY_CREATE,
@@ -122,46 +142,55 @@ const ROLE_PERMISSIONS = Object.freeze({
     PERMISSIONS.NEWS_UPDATE,
     PERMISSIONS.NEWS_DELETE,
     PERMISSIONS.NEWS_PUBLISH,
-    PERMISSIONS.USERS_READ,
-    PERMISSIONS.USERS_MANAGE,
-    PERMISSIONS.AUDIT_READ,
+    PERMISSIONS.INQUIRIES_READ,
+    PERMISSIONS.INQUIRIES_CREATE,
+    PERMISSIONS.INQUIRIES_UPDATE,
+    PERMISSIONS.INQUIRIES_DELETE,
+    PERMISSIONS.INQUIRIES_FEEDBACK,
+    PERMISSIONS.AI_READ,
+    PERMISSIONS.AI_MANAGE,
+    PERMISSIONS.REPORTS_READ,
+    PERMISSIONS.REPORTS_GALLERY_NEWS,
   ],
 
-  // HR admin – can manage applicants but NOT gallery/news creation
-  [ROLES.ADMIN_HR]: [
-    PERMISSIONS.APPLICANTS_READ,
-    PERMISSIONS.APPLICANTS_REVIEW,
-    PERMISSIONS.APPLICANTS_STATUS_UPDATE,
-    PERMISSIONS.APPLICANTS_FEEDBACK_CREATE,
-    PERMISSIONS.APPLICANTS_MESSAGES_READ,
-    PERMISSIONS.APPLICANTS_MESSAGES_CREATE,
-    PERMISSIONS.USERS_READ,
-  ],
+  // HR Admins – strictly 4 recruitment/HR modules (Candidates, Vacancies, Employment Types, Qualifications)
+  [ROLES.ADMIN_HR]: RECRUITMENT_HR_PERMISSIONS,
 
-  // Careers admin – can manage careers but NOT gallery/news creation
-  [ROLES.DAF]: [
-    PERMISSIONS.CAREERS_READ,
-    PERMISSIONS.CAREERS_CREATE,
-    PERMISSIONS.CAREERS_UPDATE,
-    PERMISSIONS.CAREERS_DELETE,
-    PERMISSIONS.CAREERS_PUBLISH,
-    PERMISSIONS.USERS_READ,
-  ],
+  // DAF and Finance – strictly the 4 recruitment/HR modules (no financial-module access)
+  [ROLES.DAF]: RECRUITMENT_HR_PERMISSIONS,
 
-  // Managing Director – read‑only access to reports and applicants, no creates
+  // MD and Governance – strict read-only institutional oversight across authorized views
   [ROLES.MD]: [
     PERMISSIONS.USERS_READ,
+    PERMISSIONS.AUDIT_READ,
     PERMISSIONS.REPORTS_READ,
     PERMISSIONS.REPORTS_GALLERY_NEWS,
     PERMISSIONS.REPORTS_RECRUITMENT,
     PERMISSIONS.REPORTS_CAREERS,
+    PERMISSIONS.REPORTS_LOANS,
     PERMISSIONS.REPORTS_OVERVIEW,
+    PERMISSIONS.GALLERY_READ,
+    PERMISSIONS.NEWS_READ,
     PERMISSIONS.APPLICANTS_READ,
-    PERMISSIONS.AUDIT_READ,
+    PERMISSIONS.APPLICANTS_MESSAGES_READ,
+    PERMISSIONS.CAREERS_READ,
+    PERMISSIONS.INQUIRIES_READ,
+    PERMISSIONS.AI_READ,
+    PERMISSIONS.PRODUCTS_READ,
+    PERMISSIONS.LOANS_READ,
   ],
 
-  // Loan officer – keep existing full permissions for now (can be refined later)
-  [ROLES.LOAN_OFFICER]: ALL_PERMISSIONS_SET,
+  // Loan Officers – strictly Financial Products and KYC & Loan Requests
+  [ROLES.LOAN_OFFICER]: [
+    PERMISSIONS.PRODUCTS_READ,
+    PERMISSIONS.PRODUCTS_MANAGE,
+    PERMISSIONS.LOANS_READ,
+    PERMISSIONS.LOANS_MANAGE,
+    PERMISSIONS.LOANS_APPROVE,
+    PERMISSIONS.LOANS_REJECT,
+    PERMISSIONS.REPORTS_READ,
+    PERMISSIONS.REPORTS_LOANS,
+  ],
 
   // Legacy roles – admin retains full access, others limited
   admin: ALL_PERMISSIONS_SET,
@@ -228,11 +257,21 @@ function isValidRole(role) {
   return ROLE_LIST.includes(role);
 }
 
+/**
+ * Checks if a role is strictly read-only across institutional modules (MD & Governance)
+ * @param {string} role
+ * @returns {boolean}
+ */
+function isReadOnlyRole(role) {
+  return READ_ONLY_ROLES.includes(role);
+}
+
 module.exports = {
   ROLES,
   ROLE_LIST,
   LEGACY_ROLES,
   ALL_ROLES,
+  READ_ONLY_ROLES,
   PERMISSIONS,
   ROLE_PERMISSIONS,
   ROLE_DASHBOARDS,
@@ -240,4 +279,5 @@ module.exports = {
   getPermissionsForRole,
   getDashboardForRole,
   isValidRole,
+  isReadOnlyRole,
 };

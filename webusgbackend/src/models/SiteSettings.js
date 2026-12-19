@@ -45,6 +45,12 @@ const siteSettingsSchema = new mongoose.Schema(
       default: [],
     },
 
+    // KYC & Loan applications
+    applications: {
+      type: [mongoose.Schema.Types.Mixed],
+      default: [],
+    },
+
     // Branch / outpost network
     branches: {
       type: [mongoose.Schema.Types.Mixed],

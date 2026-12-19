@@ -7,6 +7,8 @@ const multer = require('multer');
 const AppError = require('../utils/appError');
 const { StatusCodes } = require('http-status-codes');
 const { uploadLimiter } = require('../middleware/rateLimiter');
+const { optionalAuthenticate } = require('../middleware/auth');
+const { blockReadOnlyRoles } = require('../middleware/permission');
 
 const router = express.Router();
 
@@ -60,7 +62,7 @@ const upload = multer({
  * NOTE: For production, migrate to cloud storage (Cloudinary/S3) to avoid
  * ephemeral disk loss on Render redeployments.
  */
-router.post('/', uploadLimiter, upload.single('file'), (req, res, next) => {
+router.post('/', uploadLimiter, optionalAuthenticate, blockReadOnlyRoles, upload.single('file'), (req, res, next) => {
   try {
     if (!req.file) {
       throw new AppError('No file provided', StatusCodes.BAD_REQUEST);
@@ -84,7 +86,7 @@ router.post('/', uploadLimiter, upload.single('file'), (req, res, next) => {
 });
 
 // Upload multiple files
-router.post('/multiple', uploadLimiter, upload.array('files', 5), (req, res, next) => {
+router.post('/multiple', uploadLimiter, optionalAuthenticate, blockReadOnlyRoles, upload.array('files', 5), (req, res, next) => {
   try {
     if (!req.files || req.files.length === 0) {
       throw new AppError('No files provided', StatusCodes.BAD_REQUEST);
@@ -116,7 +118,7 @@ const videoUpload = multer({
   },
 });
 
-router.post('/video', uploadLimiter, videoUpload.single('file'), (req, res, next) => {
+router.post('/video', uploadLimiter, optionalAuthenticate, blockReadOnlyRoles, videoUpload.single('file'), (req, res, next) => {
   try {
     if (!req.file) {
       throw new AppError('No video file provided', StatusCodes.BAD_REQUEST);

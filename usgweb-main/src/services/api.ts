@@ -59,6 +59,8 @@ export const clearAuthToken = (): void => {
     localStorage.removeItem('ubumwe_manager_session');
     localStorage.removeItem('ubumwe_manager_name');
     localStorage.removeItem('ubumwe_user_role');
+    localStorage.removeItem('ubumwe_cached_staff_users');
+    localStorage.removeItem('ubumwe_applications');
   } catch {}
 };
 
@@ -154,6 +156,9 @@ export const authApi = {
           name: string;
           email: string;
           role: string;
+          phone?: string;
+          department?: string;
+          profilePhoto?: string;
           isActive: boolean;
           passwordChangeRequired?: boolean;
           permissions: string[];
@@ -180,6 +185,9 @@ export const authApi = {
           name: string;
           email: string;
           role: string;
+          phone?: string;
+          department?: string;
+          profilePhoto?: string;
           isActive: boolean;
           passwordChangeRequired?: boolean;
           permissions: string[];
@@ -187,6 +195,33 @@ export const authApi = {
         };
       };
     }>('/auth/me');
+  },
+
+  async updateProfile(payload: { name?: string; phone?: string; profilePhoto?: string }) {
+    return request<{
+      success: boolean;
+      message: string;
+      data: { user: any };
+    }>('/auth/profile', {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async uploadProfilePhoto(file: File) {
+    const formData = new FormData();
+    formData.append('file', file);
+    return request<{
+      success: boolean;
+      message: string;
+      data: {
+        fileUrl: string;
+        user: any;
+      };
+    }>('/auth/profile-photo', {
+      method: 'POST',
+      body: formData,
+    });
   },
 
   async changePassword(passwords: { currentPassword: string; newPassword: string }) {
@@ -567,12 +602,20 @@ export const reportsApi = {
       data: {
         metrics: {
           totalUsers: number;
+          activeUsers?: number;
           totalGalleryItems: number;
           totalNews: number;
           totalCareers: number;
           totalApplicants: number;
           totalAuditLogs: number;
+          totalInquiries?: number;
+          openInquiries?: number;
+          totalProducts?: number;
+          totalLoanApplications?: number;
+          pendingLoanApplications?: number;
+          totalBranches?: number;
         };
+        usersByRole?: Record<string, number>;
         timestamp: string;
       };
     }>('/reports/overview');
@@ -584,6 +627,14 @@ export const reportsApi = {
       data: {
         gallery: { total: number; published: number; draft: number };
         news: { total: number; published: number; draft: number };
+        media?: {
+          moments: number;
+          stories: number;
+          videos: number;
+          activeAdverts: number;
+          totalInquiries: number;
+          resolvedInquiries: number;
+        };
       };
     }>('/reports/gallery-news');
   },
@@ -608,6 +659,19 @@ export const reportsApi = {
         departments: Array<{ department: string; count: number }>;
       };
     }>('/reports/careers');
+  },
+
+  async getLoans() {
+    return request<{
+      success: boolean;
+      data: {
+        totalProducts: number;
+        totalRequests: number;
+        loanRequests: number;
+        kycAccountRequests: number;
+        byStatus: Record<string, number>;
+      };
+    }>('/reports/loans');
   },
 };
 
@@ -693,6 +757,7 @@ export interface SystemUser {
   role: string;
   phone?: string;
   department?: string;
+  profilePhoto?: string;
   isActive: boolean;
   passwordChangeRequired?: boolean;
   currentPassword?: string;
@@ -769,6 +834,7 @@ export const usersApi = {
     role?: string;
     phone?: string;
     department?: string;
+    profilePhoto?: string;
     isActive?: boolean;
   }) {
     return request<{
@@ -1183,6 +1249,58 @@ export const aiApi = {
     return request<{ success: boolean; message: string; data: { aiConfig: any } }>('/ai/config', {
       method: 'PUT',
       body: JSON.stringify(config),
+    });
+  },
+};
+
+// 13. Member KYC & Loan Applications Service (Stored securely in MongoDB)
+export const applicationsApi = {
+  async submitPublic(payload: {
+    fullName: string;
+    idNumber: string;
+    phone: string;
+    sector: string;
+    type?: string;
+    productName?: string;
+    occupation?: string;
+    amount: number;
+    tenureMonths?: number;
+    monthlyPayment?: number;
+  }) {
+    return request<{
+      success: boolean;
+      message: string;
+      data: { application: any };
+    }>('/applications', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async list() {
+    return request<{
+      success: boolean;
+      data: { applications: any[] };
+    }>('/applications');
+  },
+
+  async updateStatus(id: string, status: 'pending' | 'approved' | 'rejected') {
+    return request<{
+      success: boolean;
+      message: string;
+      data: { application: any };
+    }>(`/applications/${id}/status`, {
+      method: 'PUT',
+      body: JSON.stringify({ status }),
+    });
+  },
+
+  async delete(id: string) {
+    return request<{
+      success: boolean;
+      message: string;
+    }>(`/applications/${id}`, {
+      method: 'DELETE',
     });
   },
 };

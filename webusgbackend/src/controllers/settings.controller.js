@@ -12,14 +12,17 @@ const { logAudit } = require('../services/audit.service');
  */
 async function getSettings(req, res, next) {
   try {
-    let settings = await SiteSettings.findOne({ key: 'global' });
+    let settings = await SiteSettings.findOne({ key: 'global' }).select('-applications').lean();
     if (!settings) {
       // First boot: create an empty settings document
-      settings = await SiteSettings.create({ key: 'global' });
+      const created = await SiteSettings.create({ key: 'global' });
+      settings = created.toJSON();
     }
+    const safeSettings = { ...settings };
+    delete safeSettings.applications;
     return res.status(StatusCodes.OK).json({
       success: true,
-      data: { settings },
+      data: { settings: safeSettings },
     });
   } catch (err) {
     return next(err);
@@ -39,6 +42,7 @@ async function updateSettings(req, res, next) {
       'systemImages',
       'leaders',
       'products',
+      'applications',
       'branches',
       'managerMessages',
       'heroContent',
@@ -111,6 +115,7 @@ async function updateSettingsSection(req, res, next) {
       'systemImages',
       'leaders',
       'products',
+      'applications',
       'branches',
       'managerMessages',
       'heroContent',

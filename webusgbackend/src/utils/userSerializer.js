@@ -12,6 +12,7 @@ function toPublicUser(user) {
     role: user.role,
     phone: user.phone || '',
     department: user.department || '',
+    ...(user.profilePhoto ? { profilePhoto: user.profilePhoto } : {}),
     isActive: user.isActive,
     isActivated: user.isActivated !== false,
     passwordChangeRequired: Boolean(user.passwordChangeRequired),

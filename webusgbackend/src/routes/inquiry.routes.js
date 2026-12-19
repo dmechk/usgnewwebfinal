@@ -11,7 +11,7 @@ const {
   retryInquiryFeedbackEmail,
 } = require('../controllers/inquiry.controller');
 const authenticate = require('../middleware/auth');
-const { requirePermission } = require('../middleware/permission');
+const { requirePermission, blockReadOnlyRoles } = require('../middleware/permission');
 const { PERMISSIONS } = require('../config/roles');
 
 const router = express.Router();
@@ -21,7 +21,10 @@ router.post('/', (req, res, next) => {
   // Try optional authentication so req.user is populated if token is present
   const authHeader = req.headers.authorization;
   if (authHeader && authHeader.startsWith('Bearer ')) {
-    return authenticate(req, res, () => createInquiry(req, res, next));
+    return authenticate(req, res, (err) => {
+      if (err) return next(err);
+      return blockReadOnlyRoles(req, res, () => createInquiry(req, res, next));
+    });
   }
   return createInquiry(req, res, next);
 });

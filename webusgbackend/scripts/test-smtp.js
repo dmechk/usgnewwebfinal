@@ -1,7 +1,7 @@
 'use strict';
 
 require('dotenv').config();
-const { verifySmtpConnection, sendMail } = require('../src/services/email.service');
+const { verifySmtpConnection } = require('../src/services/email.service');
 const env = require('../src/config/env');
 
 async function main() {

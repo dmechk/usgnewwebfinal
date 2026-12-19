@@ -59,6 +59,7 @@ interface InquiriesDashboardProps {
     role?: string;
     permissions?: string[];
   } | null;
+  readOnly?: boolean;
 }
 
 export const InquiriesDashboard: React.FC<InquiriesDashboardProps> = ({
@@ -71,6 +72,7 @@ export const InquiriesDashboard: React.FC<InquiriesDashboardProps> = ({
   currentLang = 'en',
   saccoInfo,
   loggedInUser,
+  readOnly = false,
 }) => {
   // Filter & Search states
   const [searchQuery, setSearchQuery] = useState('');
@@ -93,11 +95,13 @@ export const InquiriesDashboard: React.FC<InquiriesDashboardProps> = ({
   const userPermissions: string[] = currentUser?.permissions || [];
   const userName = currentUser?.name || localStorage.getItem('ubumwe_manager_name') || 'SACCO Officer';
 
-  const hasWildcard = userPermissions.includes('*') || userRole === 'ADMIN_IT' || userRole === 'ADMIN';
-  const canSendFeedback = hasWildcard || userRole === 'ADMIN_HR' || userRole === 'MD' || userPermissions.includes('inquiries:feedback');
-  const canUpdate = hasWildcard || userRole === 'ADMIN_HR' || userPermissions.includes('inquiries:update');
-  const canDelete = hasWildcard || userPermissions.includes('inquiries:delete');
-  const canCreate = hasWildcard || userPermissions.includes('inquiries:create');
+  const isStrictReadOnly = Boolean(readOnly || userRole === 'MD');
+  const isMediaOrIt = userRole === 'ADMIN_IT' || userRole === 'admin' || userRole === 'ADMIN';
+  const hasWildcard = !isStrictReadOnly && (userPermissions.includes('*') || isMediaOrIt);
+  const canSendFeedback = !isStrictReadOnly && (hasWildcard || userPermissions.includes('inquiries:feedback'));
+  const canUpdate = !isStrictReadOnly && (hasWildcard || userPermissions.includes('inquiries:update'));
+  const canDelete = !isStrictReadOnly && (hasWildcard || userPermissions.includes('inquiries:delete'));
+  const canCreate = !isStrictReadOnly && (hasWildcard || userPermissions.includes('inquiries:create'));
 
   // Modal states
   const [inspectInquiry, setInspectInquiry] = useState<ContactInquiry | null>(null);

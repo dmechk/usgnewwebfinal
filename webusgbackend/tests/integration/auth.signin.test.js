@@ -84,7 +84,6 @@ describe('POST /api/v1/auth/signin', () => {
     let got429 = false;
     for (let i = 0; i < limit; i += 1) {
       // Sequential requests so the in-memory counter accumulates reliably
-      // eslint-disable-next-line no-await-in-loop
       const res = await request(app)
         .post('/api/v1/auth/signin')
         .send({ email: `ratelimituser${i}@example.com`, password: 'whatever-password' });

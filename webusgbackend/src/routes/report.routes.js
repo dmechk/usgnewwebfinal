@@ -6,6 +6,7 @@ const {
   getGalleryNewsReport,
   getRecruitmentReport,
   getCareersReport,
+  getLoansReport,
 } = require('../controllers/report.controller');
 const authenticate = require('../middleware/auth');
 const { requirePermission } = require('../middleware/permission');
@@ -29,18 +30,25 @@ router.get(
   getGalleryNewsReport
 );
 
-// Recruitment Analytics: ADMIN_HR, MD, ADMIN_IT
+// Recruitment Analytics: ADMIN_HR, DAF, MD, ADMIN_IT
 router.get(
   '/recruitment',
   requirePermission(PERMISSIONS.REPORTS_RECRUITMENT),
   getRecruitmentReport
 );
 
-// Careers Analytics: DAF, MD, ADMIN_IT
+// Careers Analytics: ADMIN_HR, DAF, MD, ADMIN_IT
 router.get(
   '/careers',
   requirePermission(PERMISSIONS.REPORTS_CAREERS),
   getCareersReport
+);
+
+// Loans & KYC Analytics: LOAN_OFFICER, MD, ADMIN_IT
+router.get(
+  '/loans',
+  requirePermission(PERMISSIONS.REPORTS_LOANS),
+  getLoansReport
 );
 
 module.exports = router;

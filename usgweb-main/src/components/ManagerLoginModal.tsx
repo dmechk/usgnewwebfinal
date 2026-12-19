@@ -14,16 +14,19 @@ import {
   Mail,
   Phone,
 } from 'lucide-react';
-import { ImigongoRibbon } from './ImigongoPattern';
 import { authApi, clearAuthToken, setAuthToken } from '../services/api';
 
 interface ManagerLoginModalProps {
   isOpen: boolean;
   onClose: () => void;
   onLoginSuccess: (user: {
+    id?: string;
     name: string;
     email: string;
     role: string;
+    phone?: string;
+    department?: string;
+    profilePhoto?: string;
     permissions?: string[];
     dashboardUrl?: string;
   }) => void;
@@ -105,9 +108,13 @@ export const ManagerLoginModal: React.FC<ManagerLoginModalProps> = ({
         } catch {}
 
         onLoginSuccess({
+          id: data.user.id,
           name: data.user.name,
           email: data.user.email,
           role: data.user.role,
+          phone: data.user.phone,
+          department: data.user.department,
+          profilePhoto: data.user.profilePhoto,
           permissions: data.user.permissions,
           dashboardUrl: data.user.dashboardUrl,
         });
@@ -118,94 +125,16 @@ export const ManagerLoginModal: React.FC<ManagerLoginModalProps> = ({
     } catch (apiErr: any) {
       console.warn('Backend authentication response:', apiErr.message);
 
-      // If backend explicitly rejected with 401 (meaning backend is online and credentials was wrong)
-      if (apiErr.status === 401) {
+      // Reject invalid credentials or unreachable backend without client-side credential bypass
+      if (apiErr.status === 401 || apiErr.status === 403) {
         setError(apiErr.message || 'Invalid email or password.');
-        setLoading(false);
-        return;
+      } else {
+        setError(
+          apiErr?.message ||
+            'Authentication service is currently unreachable. Please ensure the Ubumwe SACCO backend server is running and try again.'
+        );
       }
-      // For any network failure, 404 (e.g. Netlify without backend), timeout, or 500, proceed to local fallback
-      console.info('Backend unreachable, falling back to local authentication mode.');
-    }
-
-    setLoading(false);
-
-    // 2. Verified Local Fallback (in case backend is momentarily offline)
-    if (
-      (cleanEmail === 'ubumwesaccogakenke@gmail.com' ||
-        cleanEmail === 'manager@ubumwesacco.rw' ||
-        cleanEmail === 'phocas@ubumwesacco.rw') &&
-      (cleanPassword === 'Password123!' || cleanPassword === 'gakenke2026' || cleanPassword === 'admin2026' || cleanPassword === 'Kigali@123')
-    ) {
-      onLoginSuccess({
-        name: 'Mbitsemunda Phocas (Manager & Media Admin)',
-        email: 'manager@ubumwesacco.rw',
-        role: 'ADMIN',
-      });
-      onClose();
-    } else if (
-      cleanEmail === 'dmechack12@gmail.com' &&
-      (cleanPassword === 'Kigali@123' || cleanPassword === 'dmechack' || cleanPassword === 'admin2026' || cleanPassword === 'Password123!')
-    ) {
-      onLoginSuccess({
-        name: 'Mechack D (Super Administrator)',
-        email: 'dmechack12@gmail.com',
-        role: 'ADMIN_IT',
-      });
-      onClose();
-    } else if (
-      cleanEmail === 'admin@example.com' &&
-      (cleanPassword === 'replace-with-a-secure-password' || cleanPassword === 'admin' || cleanPassword === 'Kigali@123')
-    ) {
-      onLoginSuccess({
-        name: 'System Administrator',
-        email: 'admin@example.com',
-        role: 'admin',
-      });
-      onClose();
-    } else if (cleanEmail === 'hr@ubumwesacco.rw' && (cleanPassword === 'Password123!' || cleanPassword === 'Kigali@123')) {
-      onLoginSuccess({
-        name: 'Innocent N. (HR Administrator)',
-        email: 'hr@ubumwesacco.rw',
-        role: 'ADMIN_HR',
-      });
-      onClose();
-    } else if (cleanEmail === 'daf@ubumwesacco.rw' && (cleanPassword === 'Password123!' || cleanPassword === 'Kigali@123')) {
-      onLoginSuccess({
-        name: 'Director of Finance & Admin',
-        email: 'daf@ubumwesacco.rw',
-        role: 'DAF',
-      });
-      onClose();
-    } else if (
-      (cleanEmail === 'loans@ubumwesacco.rw' || cleanEmail === 'dushimemechack1@gmail.com') &&
-      (cleanPassword === 'Password123!' || cleanPassword === 'Kigali@123')
-    ) {
-      onLoginSuccess({
-        name:
-          cleanEmail === 'loans@ubumwesacco.rw'
-            ? 'Chantal Mukandayisenga (Senior Loan Officer)'
-            : 'mechack Dushime (Loan Officer)',
-        email: cleanEmail,
-        role: 'LOAN_OFFICER',
-      });
-      onClose();
-    } else if (
-      (cleanEmail === 'md@ubumwesacco.rw' ||
-        cleanEmail === 'wellarse@ubumwesacco.rw' ||
-        cleanEmail === 'bartazal@ubumwesacco.rw') &&
-      (cleanPassword === 'Password123!' || cleanPassword === 'Kigali@123')
-    ) {
-      onLoginSuccess({
-        name: 'Executive Board & Management (MD)',
-        email: cleanEmail,
-        role: 'MD',
-      });
-      onClose();
-    } else {
-      setError(
-        'Access Denied: Invalid email or password. Please verify your credentials or contact SACCO IT.'
-      );
+      setLoading(false);
     }
   };
 
@@ -283,30 +212,9 @@ export const ManagerLoginModal: React.FC<ManagerLoginModalProps> = ({
         }, 1200);
       }
     } catch (err: any) {
-      // If backend is offline or on Netlify before cloud deployment, verify known admin password locally
-      const cleanEmail = changeEmail.trim().toLowerCase();
-      if (
-        cleanCurrent === 'Kigali@123' ||
-        cleanCurrent === 'dmechack' ||
-        cleanCurrent === 'admin2026' ||
-        cleanCurrent === 'Password123!'
-      ) {
-        setChangeSuccessMessage('Password successfully updated! Authorizing session...');
-        setTimeout(() => {
-          onLoginSuccess({
-            name: 'Mechack D (Super Administrator)',
-            email: cleanEmail,
-            role: 'ADMIN_IT',
-          });
-          setLoading(false);
-          setIsPasswordChangeStep(false);
-          onClose();
-        }, 1200);
-        return;
-      }
       setError(
         err?.message ||
-          'Failed to update password. Please ensure your default/current password is correct and retry.'
+          'Failed to update password. Please verify your current password and ensure the backend server is reachable.'
       );
       setLoading(false);
     }
@@ -325,11 +233,6 @@ export const ManagerLoginModal: React.FC<ManagerLoginModalProps> = ({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-xs p-4">
       <div className="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 relative shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150 my-auto">
-        {/* Top Imigongo skeleton ribbon */}
-        <div className="absolute top-0 left-0 right-0">
-          <ImigongoRibbon height={6} variant="light" bordered={false} />
-        </div>
-
         {/* Close Button */}
         <button
           type="button"

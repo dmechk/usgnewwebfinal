@@ -35,7 +35,7 @@ async function authenticate(req, res, next) {
     }
 
     const user = await User.findById(userId).select(
-      'name email role isActive passwordChangeRequired lastLoginAt passwordChangedAt createdAt updatedAt'
+      'name email role phone department profilePhoto isActive passwordChangeRequired lastLoginAt passwordChangedAt createdAt updatedAt'
     );
 
     if (!user) {
@@ -56,14 +56,18 @@ async function authenticate(req, res, next) {
       });
     }
 
-    const { getPermissionsForRole } = require('../config/roles');
+    const { getPermissionsForRole, isReadOnlyRole } = require('../config/roles');
     req.user = {
       id: String(user._id),
       name: user.name,
       email: user.email,
       role: user.role,
+      phone: user.phone || '',
+      department: user.department || '',
+      profilePhoto: user.profilePhoto || '',
       passwordChangeRequired: user.passwordChangeRequired,
       isActive: user.isActive,
+      readOnly: isReadOnlyRole(user.role),
       permissions: getPermissionsForRole(user.role),
     };
     req.authUser = user;

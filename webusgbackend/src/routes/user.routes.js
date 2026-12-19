@@ -38,7 +38,7 @@ router.get(
   '/:id/password',
   userIdParamValidation,
   validate,
-  requirePermission(PERMISSIONS.USERS_READ),
+  requirePermission(PERMISSIONS.USERS_MANAGE),
   getUserPassword
 );
 

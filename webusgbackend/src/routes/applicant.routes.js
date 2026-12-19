@@ -15,13 +15,14 @@ const {
   retryConfirmationEmail,
 } = require('../controllers/applicant.controller');
 const authenticate = require('../middleware/auth');
-const { requirePermission } = require('../middleware/permission');
+const { optionalAuthenticate } = require('../middleware/auth');
+const { requirePermission, blockReadOnlyRoles } = require('../middleware/permission');
 const { PERMISSIONS } = require('../config/roles');
 
 const router = express.Router();
 
-// Public: Candidate submits job application
-router.post('/', createApplicant);
+// Public: Candidate submits job application (block authenticated MD read-only accounts)
+router.post('/', optionalAuthenticate, blockReadOnlyRoles, createApplicant);
 
 // Public: Candidate tracks application status via reference number
 router.post('/track', trackApplicant);

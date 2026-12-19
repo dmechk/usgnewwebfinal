@@ -4,7 +4,8 @@ const rateLimit = require('express-rate-limit');
 const { StatusCodes } = require('http-status-codes');
 const env = require('../config/env');
 
-// Auth signin rate limiter — strict (10-30 attempts per 15 min)
+// Auth signin rate limiter — strict protection with configurable cooldown window
+const authWindowMinutes = Math.max(1, Math.ceil(env.AUTH_RATE_LIMIT_WINDOW_MS / 60000));
 const authSigninLimiter = rateLimit({
   windowMs: env.AUTH_RATE_LIMIT_WINDOW_MS,
   max: env.AUTH_RATE_LIMIT_MAX,
@@ -13,7 +14,7 @@ const authSigninLimiter = rateLimit({
   handler: (req, res) => {
     res.status(StatusCodes.TOO_MANY_REQUESTS).json({
       success: false,
-      message: 'Too many sign-in attempts. Please try again later.',
+      message: `Too many sign-in attempts. Please wait ${authWindowMinutes} minute${authWindowMinutes === 1 ? '' : 's'} and try again.`,
       code: 'RATE_LIMITED',
     });
   },

@@ -2,55 +2,49 @@
 
 const express = require('express');
 const authenticate = require('../middleware/auth');
-const { requirePermission } = require('../middleware/permission');
-const { PERMISSIONS, hasPermission } = require('../config/roles');
+const { requirePermission, blockReadOnlyRoles } = require('../middleware/permission');
+const { PERMISSIONS, hasPermission, isReadOnlyRole } = require('../config/roles');
 const { getSettings, updateSettings, updateSettingsSection } = require('../controllers/settings.controller');
 const AppError = require('../utils/appError');
 const { StatusCodes } = require('http-status-codes');
 
 const router = express.Router();
 
-// Role-to-Section permissions mapping for departmental authority
+// Role-to-Section permissions mapping aligned with UBUMWE SACCO RBAC
 const SECTION_PERMISSIONS = {
-  // Administrative & System Settings
-  saccoInfo: [PERMISSIONS.SETTINGS_MANAGE],
+  // System Administration & Branding (ADMIN_IT only unless explicitly delegated below)
   navItems: [PERMISSIONS.SETTINGS_MANAGE],
-  dropdownOptions: [
-    PERMISSIONS.SETTINGS_MANAGE,
-    PERMISSIONS.NEWS_UPDATE,
-    PERMISSIONS.GALLERY_UPDATE,
-    PERMISSIONS.CAREERS_UPDATE,
-    PERMISSIONS.INQUIRIES_UPDATE,
-    PERMISSIONS.REPORTS_OVERVIEW,
-  ],
+  dropdownOptions: [PERMISSIONS.SETTINGS_MANAGE],
+  heroContent: [PERMISSIONS.SETTINGS_MANAGE],
+  aboutContent: [PERMISSIONS.SETTINGS_MANAGE],
+  homeMetrics: [PERMISSIONS.SETTINGS_MANAGE],
+  themeColor: [PERMISSIONS.SETTINGS_MANAGE],
+
+  // Admin Media – 13 Authorized Content, Communication, Branch, Leadership & AI Sections
   systemImages: [PERMISSIONS.SETTINGS_MANAGE, PERMISSIONS.GALLERY_UPDATE],
-
-  // Gallery, Media & Public Content (ADMIN / Communications)
-  moments: [PERMISSIONS.SETTINGS_MANAGE, PERMISSIONS.GALLERY_UPDATE],
-  announcements: [PERMISSIONS.SETTINGS_MANAGE, PERMISSIONS.NEWS_UPDATE],
-  communityStories: [PERMISSIONS.SETTINGS_MANAGE, PERMISSIONS.NEWS_UPDATE, PERMISSIONS.GALLERY_UPDATE],
+  headerAdverts: [PERMISSIONS.SETTINGS_MANAGE, PERMISSIONS.NEWS_UPDATE, PERMISSIONS.GALLERY_UPDATE],
   homeVideos: [PERMISSIONS.SETTINGS_MANAGE, PERMISSIONS.GALLERY_UPDATE],
-  heroContent: [PERMISSIONS.SETTINGS_MANAGE, PERMISSIONS.NEWS_UPDATE, PERMISSIONS.GALLERY_UPDATE],
-  aboutContent: [PERMISSIONS.SETTINGS_MANAGE, PERMISSIONS.NEWS_UPDATE],
-  partners: [PERMISSIONS.SETTINGS_MANAGE, PERMISSIONS.NEWS_UPDATE],
-  socialLinks: [PERMISSIONS.SETTINGS_MANAGE, PERMISSIONS.NEWS_UPDATE],
-  branches: [PERMISSIONS.SETTINGS_MANAGE, PERMISSIONS.NEWS_UPDATE],
+  partners: [PERMISSIONS.SETTINGS_MANAGE, PERMISSIONS.NEWS_UPDATE, PERMISSIONS.GALLERY_UPDATE],
+  communityStories: [PERMISSIONS.SETTINGS_MANAGE, PERMISSIONS.NEWS_UPDATE, PERMISSIONS.GALLERY_UPDATE],
+  announcements: [PERMISSIONS.SETTINGS_MANAGE, PERMISSIONS.NEWS_UPDATE],
+  moments: [PERMISSIONS.SETTINGS_MANAGE, PERMISSIONS.GALLERY_UPDATE],
+  aiConfig: [PERMISSIONS.SETTINGS_MANAGE, PERMISSIONS.AI_MANAGE],
+  saccoInfo: [PERMISSIONS.SETTINGS_MANAGE, PERMISSIONS.GALLERY_UPDATE, PERMISSIONS.NEWS_UPDATE, PERMISSIONS.INQUIRIES_UPDATE],
+  socialLinks: [PERMISSIONS.SETTINGS_MANAGE, PERMISSIONS.NEWS_UPDATE, PERMISSIONS.GALLERY_UPDATE],
+  leaders: [PERMISSIONS.SETTINGS_MANAGE, PERMISSIONS.GALLERY_UPDATE, PERMISSIONS.NEWS_UPDATE],
+  branches: [PERMISSIONS.SETTINGS_MANAGE],
+  contactInquiries: [PERMISSIONS.SETTINGS_MANAGE, PERMISSIONS.INQUIRIES_UPDATE],
+  managerMessages: [PERMISSIONS.SETTINGS_MANAGE, PERMISSIONS.NEWS_UPDATE, PERMISSIONS.GALLERY_UPDATE],
 
-  // Careers & Recruitment (ADMIN_HR / DAF)
+  // HR Admins & DAF – Strictly 4 Recruitment & HR Modules
   jobPostings: [PERMISSIONS.SETTINGS_MANAGE, PERMISSIONS.CAREERS_UPDATE, PERMISSIONS.APPLICANTS_REVIEW],
   jobApplications: [PERMISSIONS.SETTINGS_MANAGE, PERMISSIONS.APPLICANTS_REVIEW],
   employmentTypes: [PERMISSIONS.SETTINGS_MANAGE, PERMISSIONS.CAREERS_UPDATE, PERMISSIONS.APPLICANTS_REVIEW],
   qualifications: [PERMISSIONS.SETTINGS_MANAGE, PERMISSIONS.CAREERS_UPDATE, PERMISSIONS.APPLICANTS_REVIEW],
 
-  // Financial Products & Metrics (DAF)
-  products: [PERMISSIONS.SETTINGS_MANAGE, PERMISSIONS.CAREERS_UPDATE],
-  homeMetrics: [PERMISSIONS.SETTINGS_MANAGE, PERMISSIONS.CAREERS_UPDATE],
-  applications: [PERMISSIONS.SETTINGS_MANAGE, PERMISSIONS.CAREERS_UPDATE],
-
-  // Leadership & Executive Messages (MD)
-  leaders: [PERMISSIONS.SETTINGS_MANAGE, PERMISSIONS.REPORTS_OVERVIEW],
-  managerMessages: [PERMISSIONS.SETTINGS_MANAGE, PERMISSIONS.REPORTS_OVERVIEW],
-  contactInquiries: [PERMISSIONS.SETTINGS_MANAGE, PERMISSIONS.INQUIRIES_UPDATE],
+  // Loan Officers – Strictly Financial Products and KYC & Loan Requests
+  products: [PERMISSIONS.SETTINGS_MANAGE, PERMISSIONS.PRODUCTS_MANAGE],
+  applications: [PERMISSIONS.SETTINGS_MANAGE, PERMISSIONS.LOANS_MANAGE],
 };
 
 function requireSectionPermission(req, res, next) {
@@ -59,6 +53,16 @@ function requireSectionPermission(req, res, next) {
   }
 
   const role = req.user.role;
+  if (isReadOnlyRole(role)) {
+    return next(
+      new AppError('Forbidden: MD and Governance access is strictly read-only.', StatusCodes.FORBIDDEN, {
+        code: 'READ_ONLY_ROLE',
+        userRole: role,
+        section: req.params.section,
+      })
+    );
+  }
+
   const section = req.params.section;
   const allowedPerms = SECTION_PERMISSIONS[section] || [PERMISSIONS.SETTINGS_MANAGE];
 
@@ -83,6 +87,7 @@ router.get('/', getSettings);
 router.patch(
   '/',
   authenticate,
+  blockReadOnlyRoles,
   requirePermission(PERMISSIONS.SETTINGS_MANAGE),
   updateSettings
 );

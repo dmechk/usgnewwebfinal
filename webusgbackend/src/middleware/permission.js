@@ -2,7 +2,12 @@
 
 const { StatusCodes } = require('http-status-codes');
 const AppError = require('../utils/appError');
-const { hasPermission, getPermissionsForRole, getDashboardForRole } = require('../config/roles');
+const {
+  hasPermission,
+  getPermissionsForRole,
+  getDashboardForRole,
+  isReadOnlyRole,
+} = require('../config/roles');
 
 /**
  * Middleware generator that enforces that the authenticated user possesses a given permission.
@@ -100,12 +105,29 @@ function requireRole(...allowedRoles) {
 }
 
 /**
+ * Middleware that strictly blocks read-only roles (e.g., MD & Governance)
+ * from performing any write/upload/configuration mutation even if an auxiliary permission overlaps.
+ */
+function blockReadOnlyRoles(req, res, next) {
+  if (req.user && isReadOnlyRole(req.user.role)) {
+    return next(
+      new AppError('Forbidden: MD and Governance access is strictly read-only', StatusCodes.FORBIDDEN, {
+        code: 'READ_ONLY_ROLE',
+        userRole: req.user.role,
+      })
+    );
+  }
+  return next();
+}
+
+/**
  * Exposes permissions and dashboard route on req.user for downstream handlers and responses.
  */
 function attachUserRoleMeta(req, res, next) {
   if (req.user && req.user.role) {
     req.user.permissions = getPermissionsForRole(req.user.role);
     req.user.dashboardUrl = getDashboardForRole(req.user.role);
+    req.user.readOnly = isReadOnlyRole(req.user.role);
   }
   return next();
 }
@@ -114,5 +136,6 @@ module.exports = {
   requirePermission,
   requireAnyPermission,
   requireRole,
+  blockReadOnlyRoles,
   attachUserRoleMeta,
 };

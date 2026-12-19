@@ -23,7 +23,12 @@ const INITIAL_EMPLOYEE = {
 };
 
 function sanitizePayload(body = {}) {
-  const { id, _id, createdAt, updatedAt, __v, ...rest } = body;
+  const rest = { ...body };
+  delete rest.id;
+  delete rest._id;
+  delete rest.createdAt;
+  delete rest.updatedAt;
+  delete rest.__v;
   if (typeof rest.name === 'string') rest.name = rest.name.trim();
   if (typeof rest.roleEn === 'string') rest.roleEn = rest.roleEn.trim();
   if (typeof rest.departmentEn === 'string') rest.departmentEn = rest.departmentEn.trim();

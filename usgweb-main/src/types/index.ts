@@ -183,6 +183,12 @@ export interface SaccoContactInfo {
   branchesCount: number;
   subBranchesCount?: number;
   yearFounded: number;
+  footerCopyright?: string;
+  footerCredit?: string;
+  footerDistrictVisible?: boolean;
+  footerUssdVisible?: boolean;
+  footerPhoneVisible?: boolean;
+  footerCustomItems?: Array<{ id: string; label: string; url?: string }>;
 }
 
 export interface EmploymentTypeItem {

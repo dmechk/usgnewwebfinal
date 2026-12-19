@@ -21,7 +21,6 @@ import {
   RotateCcw,
   Loader2,
 } from 'lucide-react';
-import { ImigongoRibbon } from './ImigongoPattern';
 
 interface BestEmployeeCardProps {
   employee?: EmployeeOfTheYear | null;
@@ -487,11 +486,10 @@ export const BestEmployeeCard: React.FC<BestEmployeeCardProps> = ({
           </p>
           {statusFeedback && (
             <div
-              className={`px-3 py-2 rounded-xl text-xs font-bold ${
-                statusFeedback.type === 'success'
+              className={`px-3 py-2 rounded-xl text-xs font-bold ${statusFeedback.type === 'success'
                   ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
                   : 'bg-rose-100 text-rose-800 border border-rose-200'
-              }`}
+                }`}
             >
               {statusFeedback.text}
             </div>
@@ -558,11 +556,6 @@ export const BestEmployeeCard: React.FC<BestEmployeeCardProps> = ({
         className="hidden"
       />
 
-      {/* Top Imigongo Ribbon with Gold Tint */}
-      <div className="absolute top-0 left-0 right-0">
-        <ImigongoRibbon height={6} variant="light" bordered={false} />
-      </div>
-
       {/* Background ambient lighting */}
       <div className="absolute -top-24 -right-24 w-72 h-72 bg-amber-500/10 rounded-full blur-3xl pointer-events-none" />
       <div className="absolute -bottom-24 -left-24 w-72 h-72 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
@@ -588,11 +581,10 @@ export const BestEmployeeCard: React.FC<BestEmployeeCardProps> = ({
       {/* Operation Feedback Banner */}
       {statusFeedback && (
         <div
-          className={`px-6 py-2 text-xs font-bold flex items-center justify-between border-b ${
-            statusFeedback.type === 'success'
+          className={`px-6 py-2 text-xs font-bold flex items-center justify-between border-b ${statusFeedback.type === 'success'
               ? 'bg-emerald-950/90 text-emerald-200 border-emerald-700/60'
               : 'bg-rose-950/90 text-rose-200 border-rose-700/60'
-          }`}
+            }`}
         >
           <span>{statusFeedback.text}</span>
           <button type="button" onClick={() => setStatusFeedback(null)} className="opacity-75 hover:opacity-100 cursor-pointer">
@@ -615,11 +607,10 @@ export const BestEmployeeCard: React.FC<BestEmployeeCardProps> = ({
                   key={item.id}
                   type="button"
                   onClick={() => onSelectEmployee(item.id)}
-                  className={`px-3 py-1 rounded-full text-[11px] font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
-                    isSelected
+                  className={`px-3 py-1 rounded-full text-[11px] font-bold transition-all cursor-pointer flex items-center gap-1.5 ${isSelected
                       ? 'bg-amber-400 text-slate-950 shadow-sm'
                       : 'bg-slate-900/60 text-slate-200 hover:bg-slate-800 border border-white/15'
-                  }`}
+                    }`}
                 >
                   <span>{item.name}</span>
                   <span className="opacity-75">({item.year})</span>

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Language, LeaderMember, EmployeeOfTheYear } from '../types';
-import { Users, Plus, Edit2, Trash2, ShieldCheck, Phone, Check, X, Image as ImageIcon, Trophy } from 'lucide-react';
+import { Users, Plus, Edit2, Trash2, Phone, Check, X, Image as ImageIcon, Trophy } from 'lucide-react';
 import { ImigongoRibbon } from './ImigongoPattern';
 import { ImageUploader } from './ImageUploader';
 import { BestEmployeeCard } from './BestEmployeeCard';
@@ -286,10 +286,6 @@ export const BoardAndManagers: React.FC<BoardAndManagersProps> = ({
                   <span className="flex items-center gap-1">
                     <Phone className="w-3 h-3 text-slate-400" />
                     <span>{leader.phone || '0786422080'}</span>
-                  </span>
-                  <span className="text-emerald-700 font-semibold flex items-center gap-1">
-                    <ShieldCheck className="w-3 h-3" />
-                    <span></span>
                   </span>
                 </div>
               </div>

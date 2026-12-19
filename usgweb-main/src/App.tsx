@@ -8,7 +8,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, lazy, Suspense } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import {
   Language,
@@ -93,20 +93,41 @@ import { BestEmployeeCard } from './components/BestEmployeeCard';
 
 import { BoardAndManagers } from './components/BoardAndManagers';
 import { Gallery } from './components/Gallery';
-import { PhotoDetailPage } from './components/PhotoDetailPage';
+const PhotoDetailPage = lazy(() =>
+  import('./components/PhotoDetailPage').then((m) => ({ default: m.PhotoDetailPage }))
+);
 import { CareersSection } from './components/CareersSection';
-import { JobApplyPage } from './components/JobApplyPage';
-import { JobDetailsPage } from './components/JobDetailsPage';
+const JobApplyPage = lazy(() =>
+  import('./components/JobApplyPage').then((m) => ({ default: m.JobApplyPage }))
+);
+const JobDetailsPage = lazy(() =>
+  import('./components/JobDetailsPage').then((m) => ({ default: m.JobDetailsPage }))
+);
 import { BranchLocator } from './components/BranchLocator';
 import { GovernanceAndNews } from './components/GovernanceAndNews';
-import { AccountApplicationModal } from './components/AccountApplicationModal';
-import { ManagerLoginModal } from './components/ManagerLoginModal';
-import { AdminConsoleModal } from './components/AdminConsoleModal';
+const AccountApplicationModal = lazy(() =>
+  import('./components/AccountApplicationModal').then((m) => ({ default: m.AccountApplicationModal }))
+);
+const ManagerLoginModal = lazy(() =>
+  import('./components/ManagerLoginModal').then((m) => ({ default: m.ManagerLoginModal }))
+);
+const AdminConsoleModal = lazy(() =>
+  import('./components/AdminConsoleModal').then((m) => ({ default: m.AdminConsoleModal }))
+);
 import { ContactSection } from './components/ContactSection';
-import { ChatWidget } from './components/ChatWidget';
+const ChatWidget = lazy(() =>
+  import('./components/ChatWidget').then((m) => ({ default: m.ChatWidget }))
+);
 import { Footer } from './components/Footer';
-import { Shield, Phone, ImageIcon, Compass, Settings, LogOut, Quote, Briefcase, Eye, ArrowRight, LayoutGrid, Users, Video, Archive, Layers, UserCheck, Bell, LayoutDashboard } from 'lucide-react';
-import { galleryApi, newsApi, careersApi, applicantsApi, inquiryService, getUploadUrl, clearAuthToken, getAuthToken, settingsApi } from './services/api';
+import { Shield, Phone, ImageIcon, Compass, Settings, Quote, Briefcase, Eye, ArrowRight, LayoutGrid, Users, Video, Archive, Layers, UserCheck, Bell, LayoutDashboard } from 'lucide-react';
+import { authApi, galleryApi, newsApi, careersApi, applicantsApi, inquiryService, applicationsApi, getUploadUrl, clearAuthToken, getAuthToken, settingsApi } from './services/api';
+import {
+  ADMIN_ROUTE_TAB_MAP,
+  getDefaultTabForRole,
+  isReadOnlyRole,
+  isTabAuthorizedForRole,
+  normalizeRole,
+} from './utils/rbac';
 import {
   fetchBestEmployees,
   createBestEmployee,
@@ -210,8 +231,8 @@ export default function App() {
   const [isManagerLoginModalOpen, setIsManagerLoginModalOpen] = useState(false);
   const [isAdminConsoleOpen, setIsAdminConsoleOpen] = useState(false);
   const [adminConsoleInitialTab, setAdminConsoleInitialTab] = useState<
-  'overview' | 'users' | 'contact' | 'pictures' | 'navigation' | 'leaders' | 'moments' | 'products' | 'announcements' | 'applications' | 'careers' | 'job-applicants' | 'theme' | 'guide' | 'branches' | 'inquiries' | 'messages' | 'impact' | 'videos' | 'home-hero' | 'home-metrics' | 'about' | 'partners' | 'employment-types' | 'qualifications' | 'archive' | 'ai-assistant' | 'settings'
-    > ('overview');
+    'overview' | 'users' | 'contact' | 'pictures' | 'navigation' | 'leaders' | 'moments' | 'products' | 'announcements' | 'applications' | 'careers' | 'job-applicants' | 'theme' | 'guide' | 'branches' | 'inquiries' | 'messages' | 'impact' | 'videos' | 'home-hero' | 'home-metrics' | 'about' | 'partners' | 'employment-types' | 'qualifications' | 'archive' | 'ai-assistant' | 'settings'
+  >('overview');
   const [isPreviewingWebsite, setIsPreviewingWebsite] = useState(false);
 
   // Authentication State (Manager: Mbitsemunda Phocas / Board: Wellarse, Bartazal)
@@ -369,10 +390,15 @@ export default function App() {
 
 
   // Logged-in user details (role, permissions) from backend JWT
+  // Logged-in user details (role, permissions, profilePhoto) from backend JWT
   const [loggedInUser, setLoggedInUser] = useState<{
+    id?: string;
     name: string;
     email: string;
     role: string;
+    phone?: string;
+    department?: string;
+    profilePhoto?: string;
     permissions?: string[];
     dashboardUrl?: string;
   } | null>(() => {
@@ -391,48 +417,29 @@ export default function App() {
 
     if (rawPath.startsWith('admin')) {
       if (!isManagerLoggedIn) {
-        // Not logged in → show login modal and stay on home
+        // Not logged in -> show login modal and stay on home
         setIsManagerLoginModalOpen(true);
         setActiveView('all');
       } else {
-        const role = (
+        const role = normalizeRole(
           loggedInUser?.role ||
           localStorage.getItem('ubumwe_user_role') ||
           'ADMIN_IT'
-        ).toUpperCase();
+        );
 
-        if (rawPath === 'admin/users' || rawPath === 'admin/user-management') {
-          setAdminConsoleInitialTab('users');
-          setIsAdminConsoleOpen(true);
-          setActiveView('all');
-        } else if (rawPath === 'admin/recruitment') {
-          setAdminConsoleInitialTab('job-applicants');
-          setIsAdminConsoleOpen(true);
-          setActiveView('careers');
-        } else if (rawPath === 'admin/gallery-news') {
-          setAdminConsoleInitialTab('moments');
-          setIsAdminConsoleOpen(true);
-          setActiveView('gallery');
-        } else if (rawPath === 'admin/careers') {
-          setAdminConsoleInitialTab('careers');
-          setIsAdminConsoleOpen(true);
-          setActiveView('careers');
-        } else if (rawPath === 'admin/management-overview') {
-          setAdminConsoleInitialTab('messages');
-          setIsAdminConsoleOpen(true);
-          setActiveView('leadership');
-        } else {
-          const defaultTab: any =
-            role === 'ADMIN_HR' ? 'job-applicants' :
-              role === 'ADMIN' ? 'moments' :
-                role === 'DAF' ? 'careers' :
-                  role === 'MD' ? 'messages' :
-                    (role === 'ADMIN_IT' || role === 'ADMIN') ? 'users' :
-                      'users';
-          setAdminConsoleInitialTab(defaultTab);
-          setIsAdminConsoleOpen(true);
-          setActiveView('all');
+        const slug = rawPath.replace(/^admin\/?/, '').split('/')[0] || 'dashboard';
+        const mappedTab = ADMIN_ROUTE_TAB_MAP[slug] || getDefaultTabForRole(role);
+        const safeTab = isTabAuthorizedForRole(mappedTab, role)
+          ? mappedTab
+          : getDefaultTabForRole(role);
+
+        if (safeTab !== mappedTab) {
+          navigate('/admin/dashboard', { replace: true });
         }
+
+        setAdminConsoleInitialTab(safeTab as any);
+        setIsAdminConsoleOpen(true);
+        setActiveView('all');
       }
     } else {
       const isAboutSub = ['mission', 'vision', 'history', 'objectives'].includes(rawPath);
@@ -580,7 +587,7 @@ export default function App() {
       : null;
 
 
-  const [applications, setApplications] = useState<ApplicationRecord[]>(() => INITIAL_APPLICATIONS);
+  const [applications, setApplications] = useState<ApplicationRecord[]>([]);
 
   const [branches, setBranches] = useState<BranchOutpost[]>(() => {
     try {
@@ -883,9 +890,10 @@ export default function App() {
     }
   }, [moments]);
 
+  // Sensitive KYC & Loan applications are NEVER persisted to browser localStorage; stored in MongoDB only.
   useEffect(() => {
-    try { localStorage.setItem('ubumwe_applications', JSON.stringify(applications)); } catch { /* quota */ }
-  }, [applications]);
+    try { localStorage.removeItem('ubumwe_applications'); } catch { /* ignore */ }
+  }, []);
 
   useEffect(() => {
     try { localStorage.setItem('ubumwe_contact_inquiries', JSON.stringify(contactInquiries)); } catch { /* quota */ }
@@ -1198,6 +1206,24 @@ export default function App() {
     }
   }, []);
 
+  // Load KYC & Loan Applications from MongoDB (only when authenticated with LOANS_READ permission)
+  const fetchApplicationsFromBackend = useCallback(async (roleOverride?: string) => {
+    const token = getAuthToken();
+    const role = normalizeRole(roleOverride || loggedInUser?.role || localStorage.getItem('ubumwe_user_role') || '');
+    if (!token || !['LOAN_OFFICER', 'ADMIN_IT', 'admin', 'MD'].includes(role)) {
+      setApplications([]);
+      return;
+    }
+    try {
+      const res = await applicationsApi.list();
+      if (res?.data?.applications) {
+        setApplications(res.data.applications);
+      }
+    } catch (err) {
+      console.warn('[Backend] Applications fetch failed:', (err as Error).message);
+    }
+  }, [loggedInUser?.role]);
+
   // ── Settings: load ALL site config from MongoDB ───────────────────────────
   const fetchSettingsFromBackend = useCallback(async () => {
     try {
@@ -1224,6 +1250,9 @@ export default function App() {
       }
       if (Array.isArray(s.products) && s.products.length > 0) {
         setProducts(s.products);
+      }
+      if (Array.isArray(s.applications) && s.applications.length > 0) {
+        setApplications(s.applications);
       }
       if (Array.isArray(s.branches) && s.branches.length > 0) {
         setBranches(s.branches);
@@ -1286,8 +1315,9 @@ export default function App() {
       fetchCareersFromBackend(),
       fetchApplicantsFromBackend(),
       fetchInquiriesFromBackend(),
+      fetchApplicationsFromBackend(),
     ]);
-  }, [fetchSettingsFromBackend, fetchGalleryFromBackend, fetchNewsFromBackend, fetchCareersFromBackend, fetchApplicantsFromBackend, fetchInquiriesFromBackend]);
+  }, [fetchSettingsFromBackend, fetchGalleryFromBackend, fetchNewsFromBackend, fetchCareersFromBackend, fetchApplicantsFromBackend, fetchInquiriesFromBackend, fetchApplicationsFromBackend]);
 
   // ── Keep-alive ping: prevents Render free tier from sleeping (spins down after 15min idle) ──
   useEffect(() => {
@@ -1301,8 +1331,56 @@ export default function App() {
 
   // ─────────────────────────────────────────────────────────────────────────
 
+  // Refresh authenticated user profile (photo, phone, latest permissions) on mount
+  useEffect(() => {
+    const token = getAuthToken();
+    if (!token || !isManagerLoggedIn) return;
+    authApi
+      .getMe()
+      .then((res) => {
+        const freshUser = res?.data?.user;
+        if (freshUser) {
+          setLoggedInUser(freshUser);
+          setManagerName(freshUser.name);
+          try {
+            localStorage.setItem('ubumwe_auth_user', JSON.stringify(freshUser));
+            localStorage.setItem('ubumwe_manager_name', freshUser.name);
+            localStorage.setItem('ubumwe_user_role', freshUser.role);
+          } catch { }
+        }
+      })
+      .catch(() => { /* fallback gracefully to cached session */ });
+  }, [isManagerLoggedIn]);
+
   // Auth Handlers
-  const handleManagerLoginSuccess = (user: { name: string; email: string; role: string; permissions?: string[]; dashboardUrl?: string }) => {
+  const handleUpdateCurrentUserProfile = (updatedUser: any) => {
+    if (!updatedUser) return;
+    setLoggedInUser((prev) => {
+      const merged = { ...(prev || {}), ...updatedUser };
+      try {
+        localStorage.setItem('ubumwe_auth_user', JSON.stringify(merged));
+        if (merged.name) {
+          localStorage.setItem('ubumwe_manager_name', merged.name);
+        }
+      } catch { }
+      return merged;
+    });
+    if (updatedUser.name) {
+      setManagerName(updatedUser.name);
+    }
+  };
+
+  const handleManagerLoginSuccess = (user: {
+    id?: string;
+    name: string;
+    email: string;
+    role: string;
+    phone?: string;
+    department?: string;
+    profilePhoto?: string;
+    permissions?: string[];
+    dashboardUrl?: string;
+  }) => {
     setIsManagerLoggedIn(true);
     setManagerName(user.name);
     setLoggedInUser(user);
@@ -1318,39 +1396,21 @@ export default function App() {
     fetchCareersFromBackend();
     fetchApplicantsFromBackend();
     fetchInquiriesFromBackend();
+    fetchApplicationsFromBackend(user.role);
 
-    // Route to role-specific dashboard and open corresponding Admin Console tab
-    const role = (user.role || '').toUpperCase();
-    let targetTab: any = 'home-hero';
-    let targetRoute = '/admin/dashboard';
-
-    if (role === 'ADMIN_HR') {
-      targetTab = 'job-applicants';
-      targetRoute = '/admin/recruitment';
-    } else if (role === 'ADMIN') {
-      targetTab = 'moments';
-      targetRoute = '/admin/gallery-news';
-    } else if (role === 'DAF') {
-      targetTab = 'careers';
-      targetRoute = '/admin/careers';
-    } else if (role === 'MD') {
-      targetTab = 'messages';
-      targetRoute = '/admin/management-overview';
-    } else {
-      targetTab = 'home-hero';
-      targetRoute = user.dashboardUrl || '/admin/dashboard';
-    }
-
-    setAdminConsoleInitialTab(targetTab);
+    const role = normalizeRole(user.role);
+    const targetTab = getDefaultTabForRole(role);
+    setAdminConsoleInitialTab(targetTab as any);
     setIsAdminConsoleOpen(true);
     setIsPreviewingWebsite(false);
-    navigate(targetRoute);
+    navigate('/admin/dashboard');
   };
 
   const handleManagerLogout = () => {
     setIsManagerLoggedIn(false);
     setIsPreviewingWebsite(false);
     setLoggedInUser(null);
+    setApplications([]);
     clearAuthToken();
     try {
       localStorage.removeItem('ubumwe_manager_session');
@@ -1363,8 +1423,14 @@ export default function App() {
   };
 
   const handleOpenAdminConsole = (tab?: string) => {
+    const activeRole = normalizeRole(
+      loggedInUser?.role ||
+      (isManagerLoggedIn ? localStorage.getItem('ubumwe_user_role') || 'ADMIN_IT' : '')
+    );
     if (tab) {
       setAdminConsoleInitialTab(tab as any);
+      const safeTab = isTabAuthorizedForRole(tab, activeRole) ? tab : getDefaultTabForRole(activeRole);
+      setAdminConsoleInitialTab(safeTab as any);
     }
     setIsAdminConsoleOpen(true);
   };
@@ -1684,13 +1750,19 @@ export default function App() {
     }
   };
 
-  // KYC Application Handlers
+  // KYC Application Handlers (Stored strictly in MongoDB LoanApplication collection)
   const handleUpdateApplicationStatus = (id: string, status: 'approved' | 'rejected') => {
     setApplications((prev) => prev.map((app) => (app.id === id ? { ...app, status } : app)));
+    applicationsApi.updateStatus(id, status).catch((err) => {
+      console.warn('[Backend] Async application status update note:', err?.message || err);
+    });
   };
 
   const handleDeleteApplication = (id: string) => {
     setApplications((prev) => prev.filter((app) => app.id !== id));
+    applicationsApi.delete(id).catch((err) => {
+      console.warn('[Backend] Async application delete note:', err?.message || err);
+    });
   };
 
   const handleAddBranch = (branch: Omit<BranchOutpost, 'id'>) => {
@@ -2498,10 +2570,10 @@ export default function App() {
   };
 
 
-  const currentUserRole = (
+  const currentUserRole = normalizeRole(
     loggedInUser?.role ||
     (isManagerLoggedIn ? localStorage.getItem('ubumwe_user_role') || 'ADMIN_IT' : '')
-  ).toUpperCase();
+  );
 
   const isHRUser = currentUserRole === 'ADMIN_HR';
   const isMediaAdminUser = currentUserRole === 'ADMIN';
@@ -2509,27 +2581,30 @@ export default function App() {
   const isMDUser = currentUserRole === 'MD';
   const isLoanOfficerUser = currentUserRole === 'LOAN_OFFICER';
   const isSuperAdminUser = currentUserRole === 'ADMIN_IT' || currentUserRole === 'admin';
+  const isReadOnlyUser = isReadOnlyRole(currentUserRole);
 
-  // Full system-wide CRUD capabilities for all authenticated administrators
-  const canAccessIT = isManagerLoggedIn;
-  const canAccessMedia = isManagerLoggedIn;
-  const canAccessRecruitment = isManagerLoggedIn;
-  const canAccessFinance = isManagerLoggedIn;
-  const canAccessLeadership = isManagerLoggedIn;
-  const canAccessCareers = isManagerLoggedIn;
-  const canAccessBranches = isManagerLoggedIn;
+  // Strict Role-Based Departmental Permissions (MD is strictly read-only across all modules)
+  const canAccessIT = isManagerLoggedIn && !isReadOnlyUser && isSuperAdminUser;
+  const canAccessMedia = isManagerLoggedIn && !isReadOnlyUser && (isSuperAdminUser || isMediaAdminUser);
+  const canAccessRecruitment = isManagerLoggedIn && !isReadOnlyUser && (isSuperAdminUser || isHRUser || isDAFUser);
+  const canAccessFinance = isManagerLoggedIn && !isReadOnlyUser && (isSuperAdminUser || isLoanOfficerUser);
+  const canAccessLeadership = isManagerLoggedIn && !isReadOnlyUser && (isSuperAdminUser || isMediaAdminUser);
+  const canAccessCareers = isManagerLoggedIn && !isReadOnlyUser && (isSuperAdminUser || isHRUser || isDAFUser);
+  const canAccessBranches = isManagerLoggedIn && !isReadOnlyUser && isSuperAdminUser;
 
   // ── Full-page Job Apply Route ───────────────────────────────────────────────
   if (isCareersApplyRoute) {
     const applyJob = routeJobId ? jobPostings.find((j) => j.id === routeJobId) || null : null;
     return (
-      <JobApplyPage
-        job={applyJob}
-        jobPostings={jobPostings}
-        currentLang={currentLang}
-        onBack={() => setActiveView('careers')}
-        onSubmit={handleSubmitJobApplication}
-      />
+      <Suspense fallback={<div className="min-h-screen flex items-center justify-center bg-slate-50 text-sm font-semibold text-slate-600">Loading application...</div>}>
+        <JobApplyPage
+          job={applyJob}
+          jobPostings={jobPostings}
+          currentLang={currentLang}
+          onBack={() => setActiveView('careers')}
+          onSubmit={handleSubmitJobApplication}
+        />
+      </Suspense>
     );
   }
 
@@ -2537,148 +2612,162 @@ export default function App() {
   if (isCareersJobRoute) {
     const detailJob = routeJobId ? jobPostings.find((j) => j.id === routeJobId) || null : null;
     return (
-      <JobDetailsPage
-        job={detailJob}
-        currentLang={currentLang}
-        onBack={() => setActiveView('careers')}
-        onApply={(job) => setActiveView(`careers/apply/${job.id}`)}
-      />
+      <Suspense fallback={<div className="min-h-screen flex items-center justify-center bg-slate-50 text-sm font-semibold text-slate-600">Loading vacancy...</div>}>
+        <JobDetailsPage
+          job={detailJob}
+          currentLang={currentLang}
+          onBack={() => setActiveView('careers')}
+          onApply={(job) => setActiveView(`careers/apply/${job.id}`)}
+        />
+      </Suspense>
     );
   }
 
   // ── Central Admin Console Renderer ─────────────────────────────────────────
-  const renderAdminConsole = (isStandalone: boolean) => (
-    <AdminConsoleModal
-      isOpen={isStandalone ? true : isAdminConsoleOpen}
-      isStandaloneView={isStandalone}
-      onClose={() => {
-        if (isStandalone) {
-          setIsPreviewingWebsite(true);
-        } else {
-          setIsAdminConsoleOpen(false);
-          if (location.pathname.startsWith('/admin')) {
-            navigate('/');
-          }
+      const renderAdminConsole= (isStandalone: boolean) => {
+    if (!isStandalone && !isAdminConsoleOpen) return null;
+    return (
+      <Suspense
+        fallback={
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/90 text-emerald-400 text-sm font-bold">
+            Loading Dashboard...
+          </div>
         }
-      }}
-      onLogout={handleManagerLogout}
-      onPreviewWebsite={() => setIsPreviewingWebsite(true)}
-      currentLang={currentLang}
-      initialTab={adminConsoleInitialTab}
-      loggedInUser={loggedInUser}
-      saccoInfo={saccoInfo}
-      onUpdateSaccoInfo={handleUpdateSaccoInfo}
-      navItems={navItems}
-      onAddNavItem={handleAddNavItem}
-      onUpdateNavItem={handleUpdateNavItem}
-      onDeleteNavItem={handleDeleteNavItem}
-      onReorderNavItems={handleReorderNavItems}
-      onResetNavItems={handleResetNavItems}
-      systemImages={systemImages}
-      onUpdateSystemImage={handleUpdateSystemImage}
-      products={products}
-      announcements={announcements}
-      applications={applications}
-      moments={moments}
-      leaders={leaders}
-      currentTheme={currentTheme}
-      onAddProduct={handleAddProduct}
-      onUpdateProduct={handleUpdateProduct}
-      onDeleteProduct={handleDeleteProduct}
-      onAddAnnouncement={handleAddAnnouncement}
-      onUpdateAnnouncement={handleUpdateAnnouncement}
-      onDeleteAnnouncement={handleDeleteAnnouncement}
-      onAddMoment={handleAddMoment}
-      onUpdateMoment={handleUpdateMoment}
-      onDeleteMoment={handleDeleteMoment}
-      onAddLeader={handleAddLeader}
-      onUpdateLeader={handleUpdateLeader}
-      onDeleteLeader={handleDeleteLeader}
-      onUpdateApplicationStatus={handleUpdateApplicationStatus}
-      onDeleteApplication={handleDeleteApplication}
-      onThemeChange={setCurrentTheme}
-      branches={branches}
-      onAddBranch={handleAddBranch}
-      onUpdateBranch={handleUpdateBranch}
-      onDeleteBranch={handleDeleteBranch}
-      onAddSubBranch={handleAddSubBranch}
-      onUpdateSubBranch={handleUpdateSubBranch}
-      onDeleteSubBranch={handleDeleteSubBranch}
-      employmentTypes={employmentTypes}
-      onAddEmploymentType={handleAddEmploymentType}
-      onUpdateEmploymentType={handleUpdateEmploymentType}
-      onDeleteEmploymentType={handleDeleteEmploymentType}
-      qualifications={qualifications}
-      onAddQualification={handleAddQualification}
-      onUpdateQualification={handleUpdateQualification}
-      onDeleteQualification={handleDeleteQualification}
-      dropdownOptions={dropdownOptions}
-      onAddDropdownOption={handleAddDropdownOption}
-      onUpdateDropdownOption={handleUpdateDropdownOption}
-      onDeleteDropdownOption={handleDeleteDropdownOption}
-      onResetDropdownGroup={handleResetDropdownGroup}
-      communityStories={communityStories}
-      onAddCommunityStory={handleAddCommunityStory}
-      onUpdateCommunityStory={handleUpdateCommunityStory}
-      onDeleteCommunityStory={handleDeleteCommunityStory}
-      homeVideos={homeVideos}
-      onAddHomeVideo={handleAddHomeVideo}
-      onUpdateHomeVideo={handleUpdateHomeVideo}
-      onDeleteHomeVideo={handleDeleteHomeVideo}
-      heroContent={heroContent}
-      onUpdateHeroContent={handleUpdateHeroContent}
-      homeMetrics={homeMetrics}
-      onAddHomeMetric={handleAddHomeMetric}
-      onUpdateHomeMetric={handleUpdateHomeMetric}
-      onDeleteHomeMetric={handleDeleteHomeMetric}
-      onResetHomeMetrics={handleResetHomeMetrics}
-      aboutContent={aboutContent}
-      onUpdateAboutContent={handleUpdateAboutContent}
-      onAddAboutValue={handleAddAboutValue}
-      onUpdateAboutValue={handleUpdateAboutValue}
-      onDeleteAboutValue={handleDeleteAboutValue}
-      contactInquiries={contactInquiries}
-      onAddContactInquiry={handleAddContactInquiry}
-      onUpdateContactInquiry={handleUpdateContactInquiry}
-      onDeleteContactInquiry={handleDeleteContactInquiry}
-      onResetContactInquiries={handleResetContactInquiries}
-      onSendContactInquiryFeedback={handleSendContactInquiryFeedback}
-      managerMessages={managerMessages}
-      onAddManagerMessage={handleAddManagerMessage}
-      onUpdateManagerMessage={handleUpdateManagerMessage}
-      onDeleteManagerMessage={handleDeleteManagerMessage}
-      jobPostings={jobPostings}
-      jobApplications={jobApplications}
-      onAddJobPosting={handleAddJobPosting}
-      onUpdateJobPosting={handleUpdateJobPosting}
-      onDeleteJobPosting={handleDeleteJobPosting}
-      onAddJobApplication={handleAddJobApplication}
-      onUpdateJobApplicationStatus={handleUpdateJobApplicationStatus}
-      onUpdateJobApplication={handleUpdateJobApplication}
-      onDeleteJobApplication={handleDeleteJobApplication}
-      onResetJobApplications={handleResetJobApplications}
-      partners={partners}
-      onAddPartner={handleAddPartner}
-      onUpdatePartner={handleUpdatePartner}
-      onDeletePartner={handleDeletePartner}
-      onResetPartners={handleResetPartners}
-      socialLinks={socialLinks}
-      onAddSocialLink={handleAddSocialLink}
-      onUpdateSocialLink={handleUpdateSocialLink}
-      onDeleteSocialLink={handleDeleteSocialLink}
-      onResetSocialLinks={handleResetSocialLinks}
-      headerAdverts={headerAdverts}
-      onUpdateHeaderAdverts={setHeaderAdverts}
-      onResetHeaderAdverts={() => setHeaderAdverts(INITIAL_HEADER_ADVERTS)}
-      employeeOfTheYear={bestEmployee}
-      bestEmployees={bestEmployees}
-      onSelectEmployeeOfTheYear={setSelectedBestEmployeeId}
-      onCreateEmployeeOfTheYear={handleCreateEmployeeOfTheYear}
-      onUpdateEmployeeOfTheYear={handleUpdateEmployeeOfTheYear}
-      onDeleteEmployeeOfTheYear={handleDeleteEmployeeOfTheYear}
-      onRestoreDefaultEmployeeOfTheYear={handleRestoreDefaultEmployeeOfTheYear}
-    />
-  );
+      >
+        <AdminConsoleModal
+          isOpen={isStandalone ? true : isAdminConsoleOpen}
+          isStandaloneView={isStandalone}
+          onClose={() => {
+            if (isStandalone) {
+              setIsPreviewingWebsite(true);
+            } else {
+              setIsAdminConsoleOpen(false);
+              if (location.pathname.startsWith('/admin')) {
+                navigate('/');
+              }
+            }
+          }}
+          onLogout={handleManagerLogout}
+          onPreviewWebsite={() => setIsPreviewingWebsite(true)}
+          currentLang={currentLang}
+          initialTab={adminConsoleInitialTab}
+          loggedInUser={loggedInUser}
+          onUpdateCurrentUser={handleUpdateCurrentUserProfile}
+          saccoInfo={saccoInfo}
+          onUpdateSaccoInfo={handleUpdateSaccoInfo}
+          navItems={navItems}
+          onAddNavItem={handleAddNavItem}
+          onUpdateNavItem={handleUpdateNavItem}
+          onDeleteNavItem={handleDeleteNavItem}
+          onReorderNavItems={handleReorderNavItems}
+          onResetNavItems={handleResetNavItems}
+          systemImages={systemImages}
+          onUpdateSystemImage={handleUpdateSystemImage}
+          products={products}
+          announcements={announcements}
+          applications={applications}
+          moments={moments}
+          leaders={leaders}
+          currentTheme={currentTheme}
+          onAddProduct={handleAddProduct}
+          onUpdateProduct={handleUpdateProduct}
+          onDeleteProduct={handleDeleteProduct}
+          onAddAnnouncement={handleAddAnnouncement}
+          onUpdateAnnouncement={handleUpdateAnnouncement}
+          onDeleteAnnouncement={handleDeleteAnnouncement}
+          onAddMoment={handleAddMoment}
+          onUpdateMoment={handleUpdateMoment}
+          onDeleteMoment={handleDeleteMoment}
+          onAddLeader={handleAddLeader}
+          onUpdateLeader={handleUpdateLeader}
+          onDeleteLeader={handleDeleteLeader}
+          onUpdateApplicationStatus={handleUpdateApplicationStatus}
+          onDeleteApplication={handleDeleteApplication}
+          onThemeChange={setCurrentTheme}
+          branches={branches}
+          onAddBranch={handleAddBranch}
+          onUpdateBranch={handleUpdateBranch}
+          onDeleteBranch={handleDeleteBranch}
+          onAddSubBranch={handleAddSubBranch}
+          onUpdateSubBranch={handleUpdateSubBranch}
+          onDeleteSubBranch={handleDeleteSubBranch}
+          employmentTypes={employmentTypes}
+          onAddEmploymentType={handleAddEmploymentType}
+          onUpdateEmploymentType={handleUpdateEmploymentType}
+          onDeleteEmploymentType={handleDeleteEmploymentType}
+          qualifications={qualifications}
+          onAddQualification={handleAddQualification}
+          onUpdateQualification={handleUpdateQualification}
+          onDeleteQualification={handleDeleteQualification}
+          dropdownOptions={dropdownOptions}
+          onAddDropdownOption={handleAddDropdownOption}
+          onUpdateDropdownOption={handleUpdateDropdownOption}
+          onDeleteDropdownOption={handleDeleteDropdownOption}
+          onResetDropdownGroup={handleResetDropdownGroup}
+          communityStories={communityStories}
+          onAddCommunityStory={handleAddCommunityStory}
+          onUpdateCommunityStory={handleUpdateCommunityStory}
+          onDeleteCommunityStory={handleDeleteCommunityStory}
+          homeVideos={homeVideos}
+          onAddHomeVideo={handleAddHomeVideo}
+          onUpdateHomeVideo={handleUpdateHomeVideo}
+          onDeleteHomeVideo={handleDeleteHomeVideo}
+          heroContent={heroContent}
+          onUpdateHeroContent={handleUpdateHeroContent}
+          homeMetrics={homeMetrics}
+          onAddHomeMetric={handleAddHomeMetric}
+          onUpdateHomeMetric={handleUpdateHomeMetric}
+          onDeleteHomeMetric={handleDeleteHomeMetric}
+          onResetHomeMetrics={handleResetHomeMetrics}
+          aboutContent={aboutContent}
+          onUpdateAboutContent={handleUpdateAboutContent}
+          onAddAboutValue={handleAddAboutValue}
+          onUpdateAboutValue={handleUpdateAboutValue}
+          onDeleteAboutValue={handleDeleteAboutValue}
+          contactInquiries={contactInquiries}
+          onAddContactInquiry={handleAddContactInquiry}
+          onUpdateContactInquiry={handleUpdateContactInquiry}
+          onDeleteContactInquiry={handleDeleteContactInquiry}
+          onResetContactInquiries={handleResetContactInquiries}
+          onSendContactInquiryFeedback={handleSendContactInquiryFeedback}
+          managerMessages={managerMessages}
+          onAddManagerMessage={handleAddManagerMessage}
+          onUpdateManagerMessage={handleUpdateManagerMessage}
+          onDeleteManagerMessage={handleDeleteManagerMessage}
+          jobPostings={jobPostings}
+          jobApplications={jobApplications}
+          onAddJobPosting={handleAddJobPosting}
+          onUpdateJobPosting={handleUpdateJobPosting}
+          onDeleteJobPosting={handleDeleteJobPosting}
+          onAddJobApplication={handleAddJobApplication}
+          onUpdateJobApplicationStatus={handleUpdateJobApplicationStatus}
+          onUpdateJobApplication={handleUpdateJobApplication}
+          onDeleteJobApplication={handleDeleteJobApplication}
+          onResetJobApplications={handleResetJobApplications}
+          partners={partners}
+          onAddPartner={handleAddPartner}
+          onUpdatePartner={handleUpdatePartner}
+          onDeletePartner={handleDeletePartner}
+          onResetPartners={handleResetPartners}
+          socialLinks={socialLinks}
+          onAddSocialLink={handleAddSocialLink}
+          onUpdateSocialLink={handleUpdateSocialLink}
+          onDeleteSocialLink={handleDeleteSocialLink}
+          onResetSocialLinks={handleResetSocialLinks}
+          headerAdverts={headerAdverts}
+          onUpdateHeaderAdverts={setHeaderAdverts}
+          onResetHeaderAdverts={() => setHeaderAdverts(INITIAL_HEADER_ADVERTS)}
+          employeeOfTheYear={bestEmployee}
+          bestEmployees={bestEmployees}
+          onSelectEmployeeOfTheYear={setSelectedBestEmployeeId}
+          onCreateEmployeeOfTheYear={handleCreateEmployeeOfTheYear}
+          onUpdateEmployeeOfTheYear={handleUpdateEmployeeOfTheYear}
+          onDeleteEmployeeOfTheYear={handleDeleteEmployeeOfTheYear}
+          onRestoreDefaultEmployeeOfTheYear={handleRestoreDefaultEmployeeOfTheYear}
+        />
+      </Suspense>
+    );
+  };
 
   // ── Full Dashboard Standalone View When Logged In ───────────────────────────
   // If manager is authenticated and not currently previewing the website,
@@ -2688,7 +2777,7 @@ export default function App() {
   }
 
   return (
-    <div className={`min-h-screen flex flex-col font-sans overflow-x-hidden w-full max-w-full selection:bg-emerald-100 selection:text-emerald-900 ${currentTheme === 'black' ? 'bg-[#09090b] text-zinc-100' : 'bg-slate-50 text-slate-900'}`}>
+    <div className={`min-h-screen flex flex-col font-sans overflow-x-clip w-full max-w-full selection:bg-emerald-100 selection:text-emerald-900 ${currentTheme === 'black' ? 'bg-[#09090b] text-zinc-100' : 'bg-slate-50 text-slate-900'}`}>
       {/* Admin Live Preview Mode Sticky Top Banner */}
       {isManagerLoggedIn && isPreviewingWebsite && (
         <aside
@@ -2704,31 +2793,10 @@ export default function App() {
             <button
               type="button"
               onClick={() => setIsPreviewingWebsite(false)}
-              className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-xs"
+              className="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-xs"
             >
               <LayoutDashboard className="w-3.5 h-3.5" />
               <span>Back to Dashboard</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setAdminConsoleInitialTab('settings');
-                setIsPreviewingWebsite(false);
-              }}
-              className="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-semibold transition cursor-pointer flex items-center gap-1 border border-slate-700"
-              title="Admin Settings & Logout"
-            >
-              <Settings className="w-3.5 h-3.5" />
-              <span className="hidden md:inline">Settings</span>
-            </button>
-            <button
-              type="button"
-              onClick={handleManagerLogout}
-              className="px-3 py-1.5 bg-red-600 hover:bg-red-500 text-white rounded-xl text-xs font-bold transition flex items-center gap-1 cursor-pointer shadow-xs"
-              title="Log Out of Admin"
-            >
-              <LogOut className="w-3.5 h-3.5" />
-              <span>Log Out</span>
             </button>
           </div>
         </aside>
@@ -2743,6 +2811,7 @@ export default function App() {
         isManagerLoggedIn={isManagerLoggedIn}
         managerName={managerName}
         userRole={currentUserRole}
+        loggedInUser={loggedInUser}
         onOpenAdminConsole={handleOpenAdminConsole}
         onManagerLogout={handleManagerLogout}
         currentTheme={currentTheme}
@@ -2762,23 +2831,25 @@ export default function App() {
       {/* Main Content Area: Selective Rendering according to clicked navigation item */}
       <main className="flex-1">
         {isPhotoRoute ? (
-          <PhotoDetailPage
-            moment={currentPhotoMoment}
-            allMoments={moments}
-            currentLang={currentLang}
-            isAdmin={canAccessMedia || canAccessIT}
-            onBack={() => {
-              navigate('/gallery');
-              window.scrollTo({ top: 0, left: 0, behavior: 'smooth' });
-            }}
-            onNavigateMoment={(momentId) => {
-              navigate(`/photos/${momentId}`);
-              window.scrollTo({ top: 0, left: 0, behavior: 'smooth' });
-            }}
-            onUpdateMoment={handleUpdateMoment}
-            onDeleteMoment={handleDeleteMoment}
-            onOpenAdminConsole={handleOpenAdminConsole}
-          />
+          <Suspense fallback={<div className="py-24 text-center text-sm font-semibold text-slate-500">Loading photo...</div>}>
+            <PhotoDetailPage
+              moment={currentPhotoMoment}
+              allMoments={moments}
+              currentLang={currentLang}
+              isAdmin={canAccessMedia || canAccessIT}
+              onBack={() => {
+                navigate('/gallery');
+                window.scrollTo({ top: 0, left: 0, behavior: 'smooth' });
+              }}
+              onNavigateMoment={(momentId) => {
+                navigate(`/photos/${momentId}`);
+                window.scrollTo({ top: 0, left: 0, behavior: 'smooth' });
+              }}
+              onUpdateMoment={handleUpdateMoment}
+              onDeleteMoment={handleDeleteMoment}
+              onOpenAdminConsole={handleOpenAdminConsole}
+            />
+          </Suspense>
         ) : (
           <>
             {/* 1. Home / Hero Section */}
@@ -2815,7 +2886,7 @@ export default function App() {
                   <ManagerMessageCard
                     messages={homeManagerMessages}
                     currentLang={currentLang}
-                    isAdmin={canAccessLeadership || canAccessIT || isHRUser || isDAFUser}
+                    isAdmin={canAccessLeadership}
                     onEdit={() => handleOpenAdminConsole('messages')}
                     onUpdateImage={(id, newUrl) => handleUpdateManagerMessage(id, { imageUrl: newUrl })}
                     variant="home"
@@ -2861,24 +2932,24 @@ export default function App() {
             {/* 2. About Us Section (Cooperative History, Licensing, Mission & Leadership Message) */}
             {(activeView === 'all' || activeView === 'about' || activeView === 'mission' || activeView === 'vision' || activeView === 'history' || activeView === 'objectives') && (
               <AboutUs
-                 currentLang={currentLang}
-                 saccoInfo={saccoInfo}
-                 aboutContent={aboutContent}
-                 managerMessage={aboutManagerMessage}
-                 isAdmin={canAccessLeadership || canAccessIT || isHRUser || isDAFUser}
-                 isHRUser={isHRUser}
-                 isDAFUser={isDAFUser}
-                 onOpenAdminConsole={handleOpenAdminConsole}
-                 onUpdateManagerMessage={handleUpdateManagerMessage}
-                 onDeleteValue={handleDeleteAboutValue}
-                 employeeOfTheYear={bestEmployee}
-                 bestEmployees={bestEmployees}
-                 onSelectEmployeeOfTheYear={setSelectedBestEmployeeId}
-                 onUpdateEmployeeOfTheYear={handleUpdateEmployeeOfTheYear}
-                 onCreateEmployeeOfTheYear={handleCreateEmployeeOfTheYear}
-                 onDeleteEmployeeOfTheYear={handleDeleteEmployeeOfTheYear}
-                 onRestoreDefaultEmployeeOfTheYear={handleRestoreDefaultEmployeeOfTheYear}
-               />
+                currentLang={currentLang}
+                saccoInfo={saccoInfo}
+                aboutContent={aboutContent}
+                managerMessage={aboutManagerMessage}
+                isAdmin={canAccessLeadership}
+                isHRUser={false}
+                isDAFUser={false}
+                onOpenAdminConsole={handleOpenAdminConsole}
+                onUpdateManagerMessage={handleUpdateManagerMessage}
+                onDeleteValue={handleDeleteAboutValue}
+                employeeOfTheYear={bestEmployee}
+                bestEmployees={bestEmployees}
+                onSelectEmployeeOfTheYear={setSelectedBestEmployeeId}
+                onUpdateEmployeeOfTheYear={handleUpdateEmployeeOfTheYear}
+                onCreateEmployeeOfTheYear={handleCreateEmployeeOfTheYear}
+                onDeleteEmployeeOfTheYear={handleDeleteEmployeeOfTheYear}
+                onRestoreDefaultEmployeeOfTheYear={handleRestoreDefaultEmployeeOfTheYear}
+              />
 
             )}
 
@@ -2900,7 +2971,7 @@ export default function App() {
               <BoardAndManagers
                 currentLang={currentLang}
                 leaders={leaders}
-                isAdmin={canAccessLeadership || canAccessIT || isHRUser || isDAFUser}
+                isAdmin={canAccessLeadership}
                 onAddLeader={handleAddLeader}
                 onUpdateLeader={handleUpdateLeader}
                 onDeleteLeader={handleDeleteLeader}
@@ -2973,7 +3044,7 @@ export default function App() {
                 employees={bestEmployees}
                 onSelectEmployee={setSelectedBestEmployeeId}
                 currentLang={currentLang}
-                isAdmin={canAccessLeadership || canAccessIT || isHRUser || isDAFUser}
+                isAdmin={canAccessLeadership}
                 onUpdateEmployee={handleUpdateEmployeeOfTheYear}
                 onDeleteEmployee={handleDeleteEmployeeOfTheYear}
                 onCreateEmployee={handleCreateEmployeeOfTheYear}
@@ -2990,6 +3061,9 @@ export default function App() {
                 saccoInfo={saccoInfo}
                 isAdmin={canAccessBranches || canAccessIT}
                 onOpenAdminConsole={handleOpenAdminConsole}
+                onAddBranch={handleAddBranch}
+                onUpdateBranch={handleUpdateBranch}
+                onDeleteBranch={handleDeleteBranch}
               />
             )}
 
@@ -2998,7 +3072,7 @@ export default function App() {
               <ContactSection
                 currentLang={currentLang}
                 saccoInfo={saccoInfo}
-                isAdmin={canAccessIT}
+                isAdmin={canAccessMedia || canAccessIT}
                 onOpenAdminConsole={handleOpenAdminConsole}
                 onNewInquiry={(inq) => setContactInquiries((prev) => [inq, ...prev])}
               />
@@ -3023,43 +3097,59 @@ export default function App() {
         navItems={navItems}
         partners={partners}
         socialLinks={socialLinks}
+        canEditFooter={canAccessIT}
+        onUpdateSaccoInfo={handleUpdateSaccoInfo}
       />
 
       {/* Online Membership & Credit Application Modal */}
-      <AccountApplicationModal
-        isOpen={isMembershipModalOpen}
-        onClose={() => {
-          setIsMembershipModalOpen(false);
-          setPrefillLoan(null);
-        }}
-        currentLang={currentLang}
-        prefillLoan={prefillLoan}
-        prefillProductType={prefillProductType}
-      />
+      {isMembershipModalOpen && (
+        <Suspense fallback={null}>
+          <AccountApplicationModal
+            isOpen={isMembershipModalOpen}
+            onClose={() => {
+              setIsMembershipModalOpen(false);
+              setPrefillLoan(null);
+            }}
+            currentLang={currentLang}
+            prefillLoan={prefillLoan}
+            prefillProductType={prefillProductType}
+            onSubmitted={(created) => {
+              if (created && (isLoanOfficerUser || isSuperAdminUser || isMDUser)) {
+                setApplications((prev) => [created, ...prev]);
+              }
+            }}
+          />
+        </Suspense>
+      )}
 
       {/* Manager Sign In Modal (Accessed Exclusively From Footer) */}
-      <ManagerLoginModal
-        isOpen={isManagerLoginModalOpen}
-        onClose={() => setIsManagerLoginModalOpen(false)}
-        onLoginSuccess={handleManagerLoginSuccess}
-      />
+      {isManagerLoginModalOpen && (
+        <Suspense fallback={null}>
+          <ManagerLoginModal
+            isOpen={isManagerLoginModalOpen}
+            onClose={() => setIsManagerLoginModalOpen(false)}
+            onLoginSuccess={handleManagerLoginSuccess}
+          />
+        </Suspense>
+      )}
 
       {/* Manager / Admin Console (Comprehensive CRUD Hub for Preview Mode) */}
       {renderAdminConsole(false)}
 
-      {/* Persistent Floating WhatsApp Quick-Action Widget */}
-
-
       {/* Official UBUMWE SACCO AI Digital Assistant Widget */}
-      <ChatWidget currentLang={currentLang} onLanguageChange={handleLanguageChange} />
+      <Suspense fallback={null}>
+        <ChatWidget currentLang={currentLang} onLanguageChange={handleLanguageChange} />
+      </Suspense>
 
       {/* Active Manager Floating Quick Bar (Strictly Tailored by Staff User Role) */}
+      {/* Active Manager Floating Quick Bar (Strictly Tailored by Staff User Role — No Duplicate Logout) */}
       {isManagerLoggedIn && (() => {
-        const currentRole = (loggedInUser?.role || localStorage.getItem('ubumwe_user_role') || 'ADMIN_IT').toUpperCase();
+        const currentRole = normalizeRole(loggedInUser?.role || localStorage.getItem('ubumwe_user_role') || 'ADMIN_IT');
         const isHR = currentRole === 'ADMIN_HR';
         const isMediaAdmin = currentRole === 'ADMIN';
         const isDAF = currentRole === 'DAF';
         const isMD = currentRole === 'MD';
+        const isLoanOfficer = currentRole === 'LOAN_OFFICER';
         const isSuperAdmin = currentRole === 'ADMIN_IT' || currentRole === 'admin';
 
         return (
@@ -3070,20 +3160,20 @@ export default function App() {
             <div className="flex items-center gap-1.5 px-2.5 py-1 text-xs font-bold text-emerald-400 border-r border-slate-700">
               <Shield className="w-3.5 h-3.5" />
               <span className="hidden sm:inline font-mono">
-                {isHR ? 'HR Mode' : isDAF ? 'DAF Mode' : isMD ? 'MD Mode' : isMediaAdmin ? 'Media Admin' : 'IT Admin'}
+                {isHR ? 'HR Mode' : isDAF ? 'DAF Mode' : isMD ? 'MD Read-Only' : isLoanOfficer ? 'Loan Officer' : isMediaAdmin ? 'Media Admin' : 'IT Admin'}
               </span>
             </div>
 
-            {/* HR Authorized Quick Actions */}
-            {(isHR || isSuperAdmin || isMD) && (
+            {/* HR & DAF Authorized Quick Actions */}
+            {(isHR || isDAF || isSuperAdmin || isMD) && (
               <button
                 type="button"
                 onClick={() => handleOpenAdminConsole('job-applicants')}
-                className="px-2.5 py-1.5 bg-emerald-800 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer ring-1 ring-emerald-500/50"
-                title="Manage Job Applicants (Status, Comments, Review, Export)"
+                className="px-2.5 py-1.5 bg-slate-800 hover:bg-emerald-700 text-slate-200 hover:text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+                title="View Job Candidates"
               >
-                <Users className="w-3 h-3 text-emerald-300" />
-                <span>Applicants ({jobApplications.length})</span>
+                <Users className="w-3 h-3 text-emerald-400" />
+                <span>Candidates ({jobApplications.length})</span>
               </button>
             )}
 
@@ -3092,48 +3182,48 @@ export default function App() {
                 type="button"
                 onClick={() => handleOpenAdminConsole('careers')}
                 className="px-2.5 py-1.5 bg-slate-800 hover:bg-emerald-700 text-slate-200 hover:text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
-                title="Manage Careers & Job Vacancies"
+                title="Job Vacancies"
               >
                 <Briefcase className="w-3 h-3 text-emerald-400" />
                 <span className="hidden md:inline">Vacancies ({jobPostings.length})</span>
               </button>
             )}
 
-            {/* DAF & Finance Authorized Quick Actions */}
-            {(isDAF || isSuperAdmin) && (
+            {/* Loan Officer & IT/MD Quick Actions (DAF has NO financial module access) */}
+            {(isLoanOfficer || isSuperAdmin || isMD) && (
               <button
                 type="button"
                 onClick={() => handleOpenAdminConsole('products')}
                 className="px-2.5 py-1.5 bg-slate-800 hover:bg-emerald-700 text-slate-200 hover:text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
-                title="Manage Financial Products (Savings, Loans, Digital)"
+                title="Financial Products"
               >
                 <Layers className="w-3 h-3 text-emerald-400" />
                 <span className="hidden md:inline">Products ({products.length})</span>
               </button>
             )}
 
-            {(isDAF || isSuperAdmin || isMD) && (
+            {(isLoanOfficer || isSuperAdmin || isMD) && (
               <button
                 type="button"
                 onClick={() => handleOpenAdminConsole('applications')}
                 className="px-2.5 py-1.5 bg-slate-800 hover:bg-emerald-700 text-slate-200 hover:text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
-                title="KYC & Account Loan Applications"
+                title="KYC & Loan Requests"
               >
                 <UserCheck className="w-3 h-3 text-emerald-400" />
-                <span className="hidden md:inline">KYC & Loans ({applications.length})</span>
+                <span className="hidden md:inline">KYC &amp; Loans ({applications.length})</span>
               </button>
             )}
 
-            {/* Media & Content Admin Actions */}
+            {/* Media Admin Actions */}
             {(isMediaAdmin || isSuperAdmin) && (
               <button
                 type="button"
                 onClick={() => handleOpenAdminConsole('moments')}
                 className="px-2.5 py-1.5 bg-slate-800 hover:bg-emerald-700 text-slate-200 hover:text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
-                title="Manage Gallery Moments"
+                title="Photo Moments"
               >
                 <ImageIcon className="w-3 h-3 text-emerald-400" />
-                <span className="hidden md:inline">Gallery ({moments.length})</span>
+                <span className="hidden md:inline">Moments ({moments.length})</span>
               </button>
             )}
 
@@ -3142,68 +3232,47 @@ export default function App() {
                 type="button"
                 onClick={() => handleOpenAdminConsole('announcements')}
                 className="px-2.5 py-1.5 bg-slate-800 hover:bg-emerald-700 text-slate-200 hover:text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
-                title="Manage Bulletins & Announcements"
+                title="Bulletins & News"
               >
                 <Bell className="w-3 h-3 text-emerald-400" />
-                <span className="hidden md:inline">Bulletins ({announcements.length})</span>
+                <span className="hidden md:inline">News ({announcements.length})</span>
               </button>
             )}
 
-            {/* MD & Executive Leadership Actions */}
-            {(isMD || isSuperAdmin) && (
+            {/* MD Oversight Reports Action */}
+            {isMD && (
               <button
                 type="button"
-                onClick={() => handleOpenAdminConsole('messages')}
+                onClick={() => handleOpenAdminConsole('reports')}
                 className="px-2.5 py-1.5 bg-slate-800 hover:bg-emerald-700 text-slate-200 hover:text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
-                title="Manage Manager & Institutional Messages"
+                title="Executive Reports"
               >
-                <Quote className="w-3 h-3 text-emerald-400" />
-                <span className="hidden md:inline">Messages</span>
+                <LayoutDashboard className="w-3 h-3 text-emerald-400" />
+                <span className="hidden md:inline">Reports</span>
               </button>
             )}
 
-            {/* Super Admin Exclusive User Management & Configuration */}
+            {/* Super Admin Exclusive User Management */}
             {isSuperAdmin && (
               <button
                 type="button"
-                onClick={() => handleOpenAdminConsole('users' as any)}
-                className="px-2.5 py-1.5 bg-blue-700 hover:bg-blue-600 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer ring-1 ring-blue-500/50"
-                title="Manage Staff Accounts, Roles & Access Control"
-              >
-                <Users className="w-3 h-3 text-blue-200" />
-                <span>Users &amp; Access</span>
-              </button>
-            )}
-
-            {isSuperAdmin && (
-              <button
-                type="button"
-                onClick={() => handleOpenAdminConsole('contact')}
+                onClick={() => handleOpenAdminConsole('users')}
                 className="px-2.5 py-1.5 bg-slate-800 hover:bg-emerald-700 text-slate-200 hover:text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
-                title="Edit Phone Numbers, Email, WhatsApp"
+                title="Staff Accounts & RBAC"
               >
-                <Phone className="w-3 h-3 text-emerald-400" />
-                <span className="hidden md:inline">Contacts</span>
+                <Users className="w-3 h-3 text-emerald-400" />
+                <span>Users</span>
               </button>
             )}
 
             <button
               type="button"
-              onClick={() => handleOpenAdminConsole()}
+              onClick={() => handleOpenAdminConsole('overview')}
               className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all shadow-xs cursor-pointer"
-              title="Open Role-Authorized Admin Console"
+              title="Open Department Dashboard"
             >
               <Settings className="w-3.5 h-3.5" />
-              <span>Admin Console</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={handleManagerLogout}
-              className="p-1.5 text-slate-400 hover:text-red-400 rounded-lg transition-colors cursor-pointer ml-0.5"
-              title="Exit Manager Mode"
-            >
-              <LogOut className="w-3.5 h-3.5" />
+              <span>Dashboard</span>
             </button>
           </aside>
         );

@@ -48,6 +48,12 @@ const userSchema = new mongoose.Schema(
       default: '',
       maxlength: 120,
     },
+    profilePhoto: {
+      type: String,
+      trim: true,
+      default: '',
+      maxlength: 500000,
+    },
     isActive: {
       type: Boolean,
       default: true,

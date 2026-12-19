@@ -35,258 +35,10 @@ import { usersApi, auditApi, SystemUser } from '../services/api';
 import { useDropdownGroup } from '../utils/dropdownOptions';
 
 
-const SEED_FALLBACK_USERS: SystemUser[] = [
-  {
-    id: '6ad7c9b0d7fb0ef5f4324dcf',
-    name: 'Mechack D',
-    email: 'dmechack12@gmail.com',
-    role: 'ADMIN_IT',
-    department: 'Information Technology',
-    phone: '0786422080',
-    isActive: true,
-    passwordChangeRequired: false,
-    currentPassword: 'dmechack',
-    createdAt: '2026-10-20T20:06:08.769Z',
-    lastLoginAt: '2026-10-26T09:10:36.101Z',
-  },
-  {
-    id: '6adcd40e3373492198fcd581',
-    name: 'Mbitsemunda Phocas (Manager & Media Admin)',
-    email: 'manager@ubumwesacco.rw',
-    role: 'ADMIN',
-    department: 'Executive Management',
-    phone: '0786422080',
-    isActive: true,
-    passwordChangeRequired: false,
-    currentPassword: 'Password123!',
-    createdAt: '2026-10-24T15:51:42.117Z',
-    lastLoginAt: '2026-10-24T20:58:20.184Z',
-  },
-  {
-    id: '6adcd4123373492198fcd582',
-    name: 'Innocent N. (HR Administrator)',
-    email: 'hr@ubumwesacco.rw',
-    role: 'ADMIN_HR',
-    department: 'Human Resources',
-    phone: '0786422080',
-    isActive: true,
-    passwordChangeRequired: false,
-    currentPassword: 'Password123!',
-    createdAt: '2026-10-24T15:51:46.949Z',
-    lastLoginAt: '2026-10-24T19:13:17.104Z',
-  },
-  {
-    id: '6adcd4143373492198fcd583',
-    name: 'Finance & Admin Director (DAF)',
-    email: 'daf@ubumwesacco.rw',
-    role: 'DAF',
-    department: 'Finance & Administration',
-    phone: '0786422080',
-    isActive: true,
-    passwordChangeRequired: false,
-    currentPassword: 'Password123!',
-    createdAt: '2026-10-24T15:51:48.230Z',
-    lastLoginAt: '2026-10-24T19:14:47.568Z',
-  },
-  {
-    id: '6adcd4153373492198fcd584',
-    name: 'Managing Director (Executive Oversight)',
-    email: 'md@ubumwesacco.rw',
-    role: 'MD',
-    department: 'Executive & Board Oversight',
-    phone: '0786422080',
-    isActive: true,
-    passwordChangeRequired: false,
-    currentPassword: 'Password123!',
-    createdAt: '2026-10-24T15:51:49.551Z',
-    lastLoginAt: '2026-10-25T11:20:00.000Z',
-  },
-  {
-    id: '6adcd4173373492198fcd585',
-    name: 'Wellarse (Board Trustee & Governance)',
-    email: 'wellarse@ubumwesacco.rw',
-    role: 'MD',
-    department: 'Board of Trustees',
-    phone: '0786422080',
-    isActive: true,
-    passwordChangeRequired: false,
-    currentPassword: 'Password123!',
-    createdAt: '2026-10-24T15:51:51.018Z',
-    lastLoginAt: '2026-10-25T14:40:00.000Z',
-  },
-  {
-    id: '6adcd41f3373492198fcd586',
-    name: 'Bartazal (Board Director & Audit Trustee)',
-    email: 'bartazal@ubumwesacco.rw',
-    role: 'MD',
-    department: 'Audit & Compliance Committee',
-    phone: '0786422080',
-    isActive: true,
-    passwordChangeRequired: false,
-    currentPassword: 'Password123!',
-    createdAt: '2026-10-24T15:51:59.804Z',
-    lastLoginAt: '2026-10-25T15:10:00.000Z',
-  },
-  {
-    id: '6adcd980e9d706d10d40b40e',
-    name: 'Mbitsemunda Phocas',
-    email: 'phocas@ubumwesacco.rw',
-    role: 'ADMIN',
-    department: 'Branch Operations',
-    phone: '0786422080',
-    isActive: true,
-    passwordChangeRequired: false,
-    currentPassword: 'Password123!',
-    createdAt: '2026-10-24T16:14:56.237Z',
-    lastLoginAt: '2026-10-25T16:00:00.000Z',
-  },
-  {
-    id: '6adcd980e9d706d10d40b40f',
-    name: 'Admin SACCO',
-    email: 'ubumwesaccogakenke@gmail.com',
-    role: 'ADMIN',
-    department: 'Communications & Member Relations',
-    phone: '0786422080',
-    isActive: true,
-    passwordChangeRequired: false,
-    currentPassword: 'Password123!',
-    createdAt: '2026-10-24T16:14:56.908Z',
-    lastLoginAt: '2026-10-26T08:00:00.000Z',
-  },
-  {
-    id: '6ad7c2e1975af1319fcbeef4',
-    name: 'System Administrator',
-    email: 'admin@example.com',
-    role: 'admin',
-    department: 'System Administration',
-    phone: '0786422080',
-    isActive: true,
-    passwordChangeRequired: false,
-    currentPassword: 'Password123!',
-    createdAt: '2026-10-20T19:37:05.547Z',
-    lastLoginAt: '2026-10-24T15:49:50.734Z',
-  },
-  {
-    id: '6ade89df2f556580a2bb90d1',
-    name: 'dushime mechack',
-    email: 'dushimemechack9@gmail.com',
-    role: 'ADMIN_IT',
-    department: 'Operations',
-    phone: '+250784510083',
-    isActive: true,
-    passwordChangeRequired: false,
-    currentPassword: 'Ubumwe@2026!',
-    createdAt: '2026-10-25T22:59:43.647Z',
-    lastLoginAt: '2026-10-25T23:10:36.949Z',
-  },
-  {
-    id: '6ade926faa63c6ebafedc5f0',
-    name: 'dushime mechack',
-    email: 'dushimemechack12@gmail.com',
-    role: 'ADMIN_IT',
-    department: 'Operations',
-    phone: '+250784510083',
-    isActive: true,
-    passwordChangeRequired: false,
-    currentPassword: 'Kigali@123',
-    createdAt: '2026-10-25T23:36:15.716Z',
-    lastLoginAt: '2026-10-25T23:38:42.643Z',
-  },
-  {
-    id: '6adf11002233445566778899',
-    name: 'Patrick Habimana',
-    email: 'patrick.h@ubumwesacco.rw',
-    role: 'ADMIN_HR',
-    department: 'Human Resources',
-    phone: '+250788777888',
-    isActive: true,
-    passwordChangeRequired: false,
-    currentPassword: 'Password123!',
-    createdAt: '2026-10-26T10:15:00.000Z',
-    lastLoginAt: '2026-10-26T12:30:00.000Z',
-  },
-  {
-    id: '6adf22113344556677889900',
-    name: 'IT Operations Administrator',
-    email: 'admin.it@ubumwesacco.rw',
-    role: 'ADMIN_IT',
-    department: 'Information Technology',
-    phone: '+250786422080',
-    isActive: true,
-    passwordChangeRequired: false,
-    currentPassword: 'Password123!',
-    createdAt: '2026-10-26T11:00:00.000Z',
-    lastLoginAt: '2026-10-26T13:45:00.000Z',
-  },
-  {
-    id: '6b01d003f0e2d6012f148b9a',
-    name: 'mechack Dushime',
-    email: 'dushimemechack1@gmail.com',
-    role: 'LOAN_OFFICER',
-    department: 'Operations',
-    phone: '+250799361513',
-    isActive: true,
-    passwordChangeRequired: false,
-    currentPassword: 'Password123!',
-    createdAt: '2026-10-26T14:00:00.000Z',
-  },
-  {
-    id: '6b01d034f0e2d6012f148b9d',
-    name: 'mechack Dushime',
-    email: 'dushimemechack13333@gmail.com',
-    role: 'ADMIN',
-    department: 'Operations',
-    phone: '+250799361513',
-    isActive: true,
-    passwordChangeRequired: false,
-    currentPassword: 'Password123!',
-    createdAt: '2026-10-26T14:15:00.000Z',
-  },
-  {
-    id: '6b01d4abf18abee351a97bfc',
-    name: 'qqqqqqqq',
-    email: 'duuuushimemechack13333@gmail.com',
-    role: 'DAF',
-    department: 'Operations',
-    phone: '+250799361513',
-    isActive: true,
-    passwordChangeRequired: false,
-    currentPassword: 'Password123!',
-    createdAt: '2026-10-26T14:30:00.000Z',
-  },
-  {
-    id: '6b01d9d2801a8a8d0ff5f889',
-    name: 'Chantal Mukandayisenga (Senior Loan Officer)',
-    email: 'loans@ubumwesacco.rw',
-    role: 'LOAN_OFFICER',
-    department: 'Credit & Microfinance Operations',
-    phone: '+250788541004',
-    isActive: true,
-    passwordChangeRequired: false,
-    currentPassword: 'Password123!',
-    createdAt: '2026-10-26T14:45:00.000Z',
-  },
-];
-
-const getMergedStaffUsers = (): SystemUser[] => {
-  try {
-    const cached = localStorage.getItem('ubumwe_cached_staff_users');
-    if (cached) {
-      const parsed = JSON.parse(cached);
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        const userMap = new Map<string, SystemUser>();
-        SEED_FALLBACK_USERS.forEach((u) => userMap.set(u.email.toLowerCase(), u));
-        parsed.forEach((u: SystemUser) => userMap.set(u.email.toLowerCase(), u));
-        return Array.from(userMap.values());
-      }
-    }
-  } catch { }
-  return SEED_FALLBACK_USERS;
-};
-
 interface UserManagementDashboardProps {
   currentUserId?: string;
   currentUserRole?: string;
+  readOnly?: boolean;
 }
 
 const ROLE_BADGE_CONFIG: Record<
@@ -395,14 +147,14 @@ const ROLE_PERMISSIONS_PREVIEW: Record<string, string[]> = {
 export const UserManagementDashboard: React.FC<UserManagementDashboardProps> = ({
   currentUserId,
   currentUserRole = 'ADMIN_IT',
+  readOnly = false,
 }) => {
+  const isStrictReadOnly = Boolean(readOnly || String(currentUserRole || '').toUpperCase() === 'MD');
   // Navigation sub-tabs: 'users' or 'audit'
   const [subTab, setSubTab] = useState<'users' | 'audit'>('users');
 
-  // User list state
-  const [users, setUsers] = useState<SystemUser[]>(() => {
-    return getMergedStaffUsers().slice(0, 25);
-  });
+  // User list state (sourced strictly from MongoDB API)
+  const [users, setUsers] = useState<SystemUser[]>([]);
   const departmentOptions = useDropdownGroup('departments');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -414,9 +166,7 @@ export const UserManagementDashboard: React.FC<UserManagementDashboardProps> = (
   const [selectedStatus, setSelectedStatus] = useState<'ALL' | 'ACTIVE' | 'INACTIVE'>('ALL');
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
-  const [totalCount, setTotalCount] = useState<number>(() => {
-    return getMergedStaffUsers().length;
-  });
+  const [totalCount, setTotalCount] = useState<number>(0);
   const limit = 25;
 
   // Modals state
@@ -527,79 +277,24 @@ export const UserManagementDashboard: React.FC<UserManagementDashboardProps> = (
 
       const res = await usersApi.list(params);
       if (res.success && res.data) {
-        let currentUsers = res.data.users;
-        // Merge with seed fallback users if database has fewer than seed users and no filters applied
-        if (currentUsers.length < SEED_FALLBACK_USERS.length && !searchTerm && selectedRole === 'ALL' && selectedStatus === 'ALL') {
-          const map = new Map<string, SystemUser>();
-          SEED_FALLBACK_USERS.forEach((u) => map.set(u.email.toLowerCase(), u));
-          currentUsers.forEach((u) => map.set(u.email.toLowerCase(), u));
-          currentUsers = Array.from(map.values());
-        }
+        const currentUsers = res.data.users;
         setUsers(currentUsers);
         setTotalPages(res.data.pagination.pages || 1);
-        setTotalCount(Math.max(res.data.pagination.total || 0, currentUsers.length));
-        if (!searchTerm && selectedRole === 'ALL' && selectedStatus === 'ALL') {
-          try {
-            localStorage.setItem('ubumwe_cached_staff_users', JSON.stringify(currentUsers));
-          } catch { }
-        }
+        setTotalCount(res.data.pagination.total || currentUsers.length);
       }
     } catch (err: any) {
       const msg = err?.message || '';
       console.error('Failed to load users from backend:', msg);
       const isTimeout = msg.toLowerCase().includes('timeout') || msg.toLowerCase().includes('timed out') || msg.toLowerCase().includes('aborted');
       const isAuth = err?.status === 401 || err?.status === 403;
-      const isNetwork = msg.toLowerCase().includes('failed to fetch') || msg.toLowerCase().includes('network') || msg.toLowerCase().includes('refused');
-
-      // Offline/Local cache recovery
-      try {
-        const fullList = getMergedStaffUsers();
-        try {
-          localStorage.setItem('ubumwe_cached_staff_users', JSON.stringify(fullList));
-        } catch { }
-
-        // Apply filters in fallback mode
-        let filtered = fullList;
-        if (selectedRole !== 'ALL') {
-          filtered = filtered.filter((u) => u.role === selectedRole);
-        }
-        if (selectedStatus === 'ACTIVE') {
-          filtered = filtered.filter((u) => u.isActive);
-        } else if (selectedStatus === 'INACTIVE') {
-          filtered = filtered.filter((u) => !u.isActive);
-        }
-        if (searchTerm.trim()) {
-          const q = searchTerm.toLowerCase().trim();
-          filtered = filtered.filter(
-            (u) =>
-              u.name.toLowerCase().includes(q) ||
-              u.email.toLowerCase().includes(q) ||
-              (u.department && u.department.toLowerCase().includes(q))
-          );
-        }
-
-        setTotalCount(filtered.length);
-        setTotalPages(Math.ceil(filtered.length / limit) || 1);
-        const startIndex = (page - 1) * limit;
-        const pageUsers = filtered.slice(startIndex, startIndex + limit);
-        setUsers(pageUsers);
-      } catch {
-        const fullList = getMergedStaffUsers();
-        setUsers(fullList);
-        setTotalCount(fullList.length);
-        setTotalPages(1);
-      }
 
       if (isTimeout) {
-        setError('⏳ Backend is waking up (Render free tier). Retrying automatically in 15 seconds…');
+        setError('⏳ Backend is waking up. Retrying automatically in 15 seconds…');
         setTimeout(() => fetchUsers(), 15000);
       } else if (isAuth) {
-        setError('Session expired or authentication required. Please log in to synchronize live database changes.');
-      } else if (isNetwork) {
-        // Cached or fallback staff records are loaded smoothly without displaying an error banner
-        setError(null);
+        setError('Session expired or authentication required. Please log in to load live database records.');
       } else {
-        setError(`Failed to load staff users: ${msg || 'Unknown error. Please try again.'}`);
+        setError(`Failed to load staff users from database: ${msg || 'Backend server unreachable.'}`);
       }
     } finally {
       setLoading(false);
@@ -653,19 +348,7 @@ export const UserManagementDashboard: React.FC<UserManagementDashboardProps> = (
 
   // Metrics summary
   const metrics = useMemo(() => {
-    let sourceList = users;
-    try {
-      const cached = localStorage.getItem('ubumwe_cached_staff_users');
-      if (cached) {
-        const parsed = JSON.parse(cached);
-        if (Array.isArray(parsed) && parsed.length >= sourceList.length) {
-          sourceList = parsed;
-        }
-      }
-    } catch { }
-    if (sourceList.length < SEED_FALLBACK_USERS.length) {
-      sourceList = SEED_FALLBACK_USERS;
-    }
+    const sourceList = users;
     const total = Math.max(totalCount, sourceList.length);
     const active = sourceList.filter((u) => u.isActive).length;
     const inactive = sourceList.filter((u) => !u.isActive).length;
@@ -718,18 +401,12 @@ export const UserManagementDashboard: React.FC<UserManagementDashboardProps> = (
           currentPassword: issuedPassword,
         };
 
-        // Prepend new user with password to local state immediately
+        // Prepend new user to state and refresh from MongoDB
         setUsers((prev) => [
           newUserObj,
           ...prev.filter((u) => u.id !== res.data.user.id && u.email !== res.data.user.email),
         ]);
         setTotalCount((prev) => prev + 1);
-
-        try {
-          const current = getMergedStaffUsers();
-          const updated = [newUserObj, ...current.filter((u) => u.id !== res.data.user.id && u.email !== res.data.user.email)];
-          localStorage.setItem('ubumwe_cached_staff_users', JSON.stringify(updated));
-        } catch { }
 
         // Reset form
         setCreateForm({
@@ -746,39 +423,9 @@ export const UserManagementDashboard: React.FC<UserManagementDashboardProps> = (
         fetchUsers();
       }
     } catch (err: any) {
-      // Local fallback for offline/Netlify mode
-      const fallbackPass =
-        (!createForm.autoGeneratePassword && createForm.password && createForm.password.trim()) ||
-        'Ubumwe@2026!';
-      const localId = `user-local-${Date.now()}`;
-      const localUser: SystemUser = {
-        id: localId,
-        name: createForm.name.trim(),
-        email: createForm.email.trim().toLowerCase(),
-        phone: createForm.phone.trim(),
-        department: createForm.department,
-        role: createForm.role,
-        isActive: true,
-        passwordChangeRequired: createForm.passwordChangeRequired,
-        currentPassword: fallbackPass,
-        createdAt: new Date().toISOString(),
-      };
-      setUsers((prev) => [localUser, ...prev.filter((u) => u.email !== localUser.email)]);
-      setTotalCount((prev) => prev + 1);
-
-      try {
-        const current = getMergedStaffUsers();
-        const updated = [localUser, ...current.filter((u) => u.email !== localUser.email)];
-        localStorage.setItem('ubumwe_cached_staff_users', JSON.stringify(updated));
-      } catch { }
-      setNewCredentials({
-        name: createForm.name.trim(),
-        role: createForm.role,
-        email: createForm.email.trim(),
-        temporaryPassword: fallbackPass,
-      });
-      setIsCreateModalOpen(false);
-      setSuccessMessage(`User "${localUser.name}" created successfully (Saved in session).`);
+      setCreateFormError(
+        err?.message || 'Failed to create staff user in database. Please verify details and try again.'
+      );
     } finally {
       setCreateSubmitting(false);
     }
@@ -820,42 +467,7 @@ export const UserManagementDashboard: React.FC<UserManagementDashboardProps> = (
         fetchUsers();
       }
     } catch (err: any) {
-      // Local fallback for offline/development mode
-      setUsers((prev) =>
-        prev.map((u) =>
-          u.id === activeUser.id
-            ? {
-              ...u,
-              name: editForm.name.trim(),
-              email: editForm.email.trim(),
-              phone: editForm.phone.trim(),
-              department: editForm.department.trim(),
-              role: editForm.role,
-            }
-            : u
-        )
-      );
-      try {
-        const cached = localStorage.getItem('ubumwe_cached_staff_users');
-        if (cached) {
-          const list: SystemUser[] = JSON.parse(cached);
-          const updated = list.map((u) =>
-            u.id === activeUser.id
-              ? {
-                ...u,
-                name: editForm.name.trim(),
-                email: editForm.email.trim(),
-                phone: editForm.phone.trim(),
-                department: editForm.department.trim(),
-                role: editForm.role,
-              }
-              : u
-          );
-          localStorage.setItem('ubumwe_cached_staff_users', JSON.stringify(updated));
-        }
-      } catch { }
-      setIsEditModalOpen(false);
-      setSuccessMessage(`Account for ${editForm.name} updated successfully (Saved in local session).`);
+      setEditFormError(err?.message || 'Failed to update staff account in database.');
     } finally {
       setEditSubmitting(false);
     }
@@ -877,21 +489,8 @@ export const UserManagementDashboard: React.FC<UserManagementDashboardProps> = (
         fetchUsers();
       }
     } catch (err: any) {
-      // Local fallback for offline/development mode
-      const newStatus = !activeUser.isActive;
-      setUsers((prev) => prev.map((u) => (u.id === activeUser.id ? { ...u, isActive: newStatus } : u)));
-      try {
-        const cached = localStorage.getItem('ubumwe_cached_staff_users');
-        if (cached) {
-          const list: SystemUser[] = JSON.parse(cached);
-          const updated = list.map((u) => (u.id === activeUser.id ? { ...u, isActive: newStatus } : u));
-          localStorage.setItem('ubumwe_cached_staff_users', JSON.stringify(updated));
-        }
-      } catch { }
+      setError(err?.message || 'Failed to update account status in database.');
       setIsStatusConfirmModalOpen(false);
-      setSuccessMessage(
-        `User ${activeUser.name} has been ${newStatus ? 'activated' : 'deactivated'} (Saved in local session).`
-      );
     } finally {
       setStatusSubmitting(false);
     }
@@ -923,20 +522,7 @@ export const UserManagementDashboard: React.FC<UserManagementDashboardProps> = (
         throw new Error(res.message || 'Failed to reset password');
       }
     } catch (err: any) {
-      // Graceful local session fallback if backend server is not running or network request fails
-      const issuedPass = generatedFallbackPass;
-      setResetResult(issuedPass);
-      setSuccessMessage(`Password reset successfully for ${activeUser.email} (Saved in local session)`);
-      setFetchedPasswords((prev) => ({ ...prev, [activeUser.id]: issuedPass }));
-
-      // Update cached users in localStorage
-      try {
-        const cached = localStorage.getItem('ubumwe_cached_staff_users');
-        let list: SystemUser[] = cached ? JSON.parse(cached) : users;
-        list = list.map((u) => (u.id === activeUser.id ? { ...u, currentPassword: issuedPass } : u));
-        localStorage.setItem('ubumwe_cached_staff_users', JSON.stringify(list));
-        setUsers(list);
-      } catch { }
+      setError(err?.message || 'Failed to reset user password in database.');
     } finally {
       setResetSubmitting(false);
     }
@@ -955,18 +541,8 @@ export const UserManagementDashboard: React.FC<UserManagementDashboardProps> = (
         fetchUsers();
       }
     } catch (err: any) {
-      // Local fallback for offline/development mode
-      setUsers((prev) => prev.filter((u) => u.id !== activeUser.id));
-      try {
-        const cached = localStorage.getItem('ubumwe_cached_staff_users');
-        if (cached) {
-          const list: SystemUser[] = JSON.parse(cached);
-          const updated = list.filter((u) => u.id !== activeUser.id);
-          localStorage.setItem('ubumwe_cached_staff_users', JSON.stringify(updated));
-        }
-      } catch { }
+      setError(err?.message || 'Failed to delete user account from database.');
       setIsDeleteConfirmModalOpen(false);
-      setSuccessMessage(`Account ${activeUser.name} (${activeUser.email}) removed (Saved in local session).`);
     } finally {
       setDeleteSubmitting(false);
     }
@@ -1008,7 +584,7 @@ export const UserManagementDashboard: React.FC<UserManagementDashboardProps> = (
   };
 
   return (
-    <div className="space-y-6">
+    <div className={`space-y-6 ${readOnly ? 'md-readonly-scope' : ''}`}>
       {/* Top Banner & Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-5 rounded-2xl bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white shadow-lg border border-slate-800">
         <div>
@@ -1040,17 +616,19 @@ export const UserManagementDashboard: React.FC<UserManagementDashboardProps> = (
             <span className="hidden md:inline">Refresh</span>
           </button>
 
-          <button
-            type="button"
-            onClick={() => {
-              setCreateFormError(null);
-              setIsCreateModalOpen(true);
-            }}
-            className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-xs sm:text-sm font-bold flex items-center gap-2 shadow-md transition-all cursor-pointer"
-          >
-            <UserPlus className="w-4 h-4" />
-            <span>Create New User</span>
-          </button>
+          {!isStrictReadOnly && (
+            <button
+              type="button"
+              onClick={() => {
+                setCreateFormError(null);
+                setIsCreateModalOpen(true);
+              }}
+              className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-xs sm:text-sm font-bold flex items-center gap-2 shadow-md transition-all cursor-pointer"
+            >
+              <UserPlus className="w-4 h-4" />
+              <span>Create New User</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -1075,8 +653,8 @@ export const UserManagementDashboard: React.FC<UserManagementDashboardProps> = (
       {error && (
         <div
           className={`p-4 rounded-xl border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 animate-in fade-in duration-200 ${error.startsWith('Notice:')
-              ? 'bg-amber-50/95 border-amber-300 text-amber-950 shadow-xs'
-              : 'bg-rose-50 border-rose-200 text-rose-900'
+            ? 'bg-amber-50/95 border-amber-300 text-amber-950 shadow-xs'
+            : 'bg-rose-50 border-rose-200 text-rose-900'
             }`}
         >
           <div className="flex items-start sm:items-center gap-3">
@@ -1123,11 +701,10 @@ export const UserManagementDashboard: React.FC<UserManagementDashboardProps> = (
             setSelectedStatus('ALL');
             setPage(1);
           }}
-          className={`text-left p-3.5 bg-white rounded-xl border shadow-xs transition-all cursor-pointer hover:shadow-sm ${
-            selectedRole === 'ALL' && selectedStatus === 'ALL'
-              ? 'border-slate-400 ring-2 ring-slate-300/60'
-              : 'border-slate-200'
-          }`}
+          className={`text-left p-3.5 bg-white rounded-xl border shadow-xs transition-all cursor-pointer hover:shadow-sm ${selectedRole === 'ALL' && selectedStatus === 'ALL'
+            ? 'border-slate-400 ring-2 ring-slate-300/60'
+            : 'border-slate-200'
+            }`}
         >
           <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
             Total Staff
@@ -1142,11 +719,10 @@ export const UserManagementDashboard: React.FC<UserManagementDashboardProps> = (
             setSelectedStatus(selectedStatus === 'ACTIVE' ? 'ALL' : 'ACTIVE');
             setPage(1);
           }}
-          className={`text-left p-3.5 bg-white rounded-xl border shadow-xs transition-all cursor-pointer hover:shadow-sm ${
-            selectedStatus === 'ACTIVE'
-              ? 'border-emerald-500 ring-2 ring-emerald-300/60'
-              : 'border-emerald-200'
-          }`}
+          className={`text-left p-3.5 bg-white rounded-xl border shadow-xs transition-all cursor-pointer hover:shadow-sm ${selectedStatus === 'ACTIVE'
+            ? 'border-emerald-500 ring-2 ring-emerald-300/60'
+            : 'border-emerald-200'
+            }`}
         >
           <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">
             Active Accounts
@@ -1161,11 +737,10 @@ export const UserManagementDashboard: React.FC<UserManagementDashboardProps> = (
             setSelectedRole(selectedRole === 'ADMIN_IT' ? 'ALL' : 'ADMIN_IT');
             setPage(1);
           }}
-          className={`text-left p-3.5 bg-white rounded-xl border shadow-xs transition-all cursor-pointer hover:shadow-sm ${
-            selectedRole === 'ADMIN_IT'
-              ? 'border-purple-500 ring-2 ring-purple-300/60'
-              : 'border-purple-200'
-          }`}
+          className={`text-left p-3.5 bg-white rounded-xl border shadow-xs transition-all cursor-pointer hover:shadow-sm ${selectedRole === 'ADMIN_IT'
+            ? 'border-purple-500 ring-2 ring-purple-300/60'
+            : 'border-purple-200'
+            }`}
         >
           <div className="text-[11px] font-bold uppercase tracking-wider text-purple-700">
             IT Admins
@@ -1180,11 +755,10 @@ export const UserManagementDashboard: React.FC<UserManagementDashboardProps> = (
             setSelectedRole(selectedRole === 'ADMIN_HR' ? 'ALL' : 'ADMIN_HR');
             setPage(1);
           }}
-          className={`text-left p-3.5 bg-white rounded-xl border shadow-xs transition-all cursor-pointer hover:shadow-sm ${
-            selectedRole === 'ADMIN_HR'
-              ? 'border-amber-500 ring-2 ring-amber-300/60'
-              : 'border-amber-200'
-          }`}
+          className={`text-left p-3.5 bg-white rounded-xl border shadow-xs transition-all cursor-pointer hover:shadow-sm ${selectedRole === 'ADMIN_HR'
+            ? 'border-amber-500 ring-2 ring-amber-300/60'
+            : 'border-amber-200'
+            }`}
         >
           <div className="text-[11px] font-bold uppercase tracking-wider text-amber-700">
             HR Admins
@@ -1199,11 +773,10 @@ export const UserManagementDashboard: React.FC<UserManagementDashboardProps> = (
             setSelectedRole(selectedRole === 'DAF' ? 'ALL' : 'DAF');
             setPage(1);
           }}
-          className={`text-left p-3.5 bg-white rounded-xl border shadow-xs transition-all cursor-pointer hover:shadow-sm ${
-            selectedRole === 'DAF'
-              ? 'border-indigo-500 ring-2 ring-indigo-300/60'
-              : 'border-indigo-200'
-          }`}
+          className={`text-left p-3.5 bg-white rounded-xl border shadow-xs transition-all cursor-pointer hover:shadow-sm ${selectedRole === 'DAF'
+            ? 'border-indigo-500 ring-2 ring-indigo-300/60'
+            : 'border-indigo-200'
+            }`}
         >
           <div className="text-[11px] font-bold uppercase tracking-wider text-indigo-700">
             DAF &amp; Finance
@@ -1218,11 +791,10 @@ export const UserManagementDashboard: React.FC<UserManagementDashboardProps> = (
             setSelectedRole(selectedRole === 'MD' ? 'ALL' : 'MD');
             setPage(1);
           }}
-          className={`text-left p-3.5 bg-white rounded-xl border shadow-xs transition-all cursor-pointer hover:shadow-sm ${
-            selectedRole === 'MD'
-              ? 'border-rose-500 ring-2 ring-rose-300/60'
-              : 'border-rose-200'
-          }`}
+          className={`text-left p-3.5 bg-white rounded-xl border shadow-xs transition-all cursor-pointer hover:shadow-sm ${selectedRole === 'MD'
+            ? 'border-rose-500 ring-2 ring-rose-300/60'
+            : 'border-rose-200'
+            }`}
         >
           <div className="text-[11px] font-bold uppercase tracking-wider text-rose-700">
             MD &amp; Governance
@@ -1237,11 +809,10 @@ export const UserManagementDashboard: React.FC<UserManagementDashboardProps> = (
             setSelectedRole(selectedRole === 'LOAN_OFFICER' ? 'ALL' : 'LOAN_OFFICER');
             setPage(1);
           }}
-          className={`text-left p-3.5 bg-white rounded-xl border shadow-xs transition-all cursor-pointer hover:shadow-sm ${
-            selectedRole === 'LOAN_OFFICER'
-              ? 'border-teal-500 ring-2 ring-teal-300/60'
-              : 'border-teal-200'
-          }`}
+          className={`text-left p-3.5 bg-white rounded-xl border shadow-xs transition-all cursor-pointer hover:shadow-sm ${selectedRole === 'LOAN_OFFICER'
+            ? 'border-teal-500 ring-2 ring-teal-300/60'
+            : 'border-teal-200'
+            }`}
         >
           <div className="text-[11px] font-bold uppercase tracking-wider text-teal-700">
             Loan Officers
@@ -1257,8 +828,8 @@ export const UserManagementDashboard: React.FC<UserManagementDashboardProps> = (
           type="button"
           onClick={() => setSubTab('users')}
           className={`px-4 py-2 text-xs sm:text-sm font-bold rounded-xl transition-all cursor-pointer flex items-center gap-2 ${subTab === 'users'
-              ? 'bg-blue-600 text-white shadow-sm'
-              : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+            ? 'bg-blue-600 text-white shadow-sm'
+            : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
             }`}
         >
           <Users className="w-4 h-4" />
@@ -1269,8 +840,8 @@ export const UserManagementDashboard: React.FC<UserManagementDashboardProps> = (
           type="button"
           onClick={() => setSubTab('audit')}
           className={`px-4 py-2 text-xs sm:text-sm font-bold rounded-xl transition-all cursor-pointer flex items-center gap-2 ${subTab === 'audit'
-              ? 'bg-blue-600 text-white shadow-sm'
-              : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+            ? 'bg-blue-600 text-white shadow-sm'
+            : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
             }`}
         >
           <Activity className="w-4 h-4" />
@@ -1451,44 +1022,48 @@ export const UserManagementDashboard: React.FC<UserManagementDashboardProps> = (
                               <div className="font-mono text-xs px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200 text-slate-800 flex items-center gap-1.5">
                                 <KeyRound className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                                 <span className="font-semibold select-all">
-                                  {revealedPasswords[user.id]
+                                  {!isStrictReadOnly && revealedPasswords[user.id]
                                     ? user.currentPassword || fetchedPasswords[user.id] || '••••••••'
                                     : '••••••••'}
                                 </span>
                               </div>
-                              <button
-                                type="button"
-                                onClick={() => toggleRevealPassword(user)}
-                                className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 hover:text-slate-800 transition-colors cursor-pointer"
-                                title={revealedPasswords[user.id] ? 'Hide password' : 'View staff password'}
-                              >
-                                {revealedPasswords[user.id] ? (
-                                  <EyeOff className="w-3.5 h-3.5 text-blue-600" />
-                                ) : (
-                                  <Eye className="w-3.5 h-3.5" />
-                                )}
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  const pwd = user.currentPassword || fetchedPasswords[user.id];
-                                  if (pwd) copyToClipboard(pwd, `pwd-${user.id}`);
-                                  else {
-                                    toggleRevealPassword(user).then(() => {
-                                      const p = user.currentPassword || fetchedPasswords[user.id];
-                                      if (p) copyToClipboard(p, `pwd-${user.id}`);
-                                    });
-                                  }
-                                }}
-                                className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 hover:text-slate-800 transition-colors cursor-pointer"
-                                title="Copy password"
-                              >
-                                {copiedKey === `pwd-${user.id}` ? (
-                                  <Check className="w-3.5 h-3.5 text-emerald-600" />
-                                ) : (
-                                  <Copy className="w-3.5 h-3.5" />
-                                )}
-                              </button>
+                              {!isStrictReadOnly && (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => toggleRevealPassword(user)}
+                                    className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 hover:text-slate-800 transition-colors cursor-pointer"
+                                    title={revealedPasswords[user.id] ? 'Hide password' : 'View staff password'}
+                                  >
+                                    {revealedPasswords[user.id] ? (
+                                      <EyeOff className="w-3.5 h-3.5 text-blue-600" />
+                                    ) : (
+                                      <Eye className="w-3.5 h-3.5" />
+                                    )}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const pwd = user.currentPassword || fetchedPasswords[user.id];
+                                      if (pwd) copyToClipboard(pwd, `pwd-${user.id}`);
+                                      else {
+                                        toggleRevealPassword(user).then(() => {
+                                          const p = user.currentPassword || fetchedPasswords[user.id];
+                                          if (p) copyToClipboard(p, `pwd-${user.id}`);
+                                        });
+                                      }
+                                    }}
+                                    className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 hover:text-slate-800 transition-colors cursor-pointer"
+                                    title="Copy password"
+                                  >
+                                    {copiedKey === `pwd-${user.id}` ? (
+                                      <Check className="w-3.5 h-3.5 text-emerald-600" />
+                                    ) : (
+                                      <Copy className="w-3.5 h-3.5" />
+                                    )}
+                                  </button>
+                                </>
+                              )}
                             </div>
                           </td>
 
@@ -1547,79 +1122,83 @@ export const UserManagementDashboard: React.FC<UserManagementDashboardProps> = (
                                 <Eye className="w-4 h-4" />
                               </button>
 
-                              {/* Edit User */}
-                              <button
-                                type="button"
-                                onClick={() => openEditModal(user)}
-                                className="p-1.5 rounded-lg hover:bg-slate-100 text-blue-600 hover:text-blue-800 transition-colors"
-                                title="Edit user profile"
-                              >
-                                <Edit2 className="w-4 h-4" />
-                              </button>
+                              {!isStrictReadOnly && (
+                                <>
+                                  {/* Edit User */}
+                                  <button
+                                    type="button"
+                                    onClick={() => openEditModal(user)}
+                                    className="p-1.5 rounded-lg hover:bg-slate-100 text-blue-600 hover:text-blue-800 transition-colors"
+                                    title="Edit user profile"
+                                  >
+                                    <Edit2 className="w-4 h-4" />
+                                  </button>
 
-                              {/* Reset Password */}
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setActiveUser(user);
-                                  setResetResult(null);
-                                  setResetPasswordForm({
-                                    customPassword: '',
-                                    autoGenerate: true,
-                                  });
-                                  setIsResetPasswordModalOpen(true);
-                                }}
-                                className="p-1.5 rounded-lg hover:bg-slate-100 text-amber-600 hover:text-amber-800 transition-colors"
-                                title="Reset credentials / temporary password"
-                              >
-                                <KeyRound className="w-4 h-4" />
-                              </button>
+                                  {/* Reset Password */}
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setActiveUser(user);
+                                      setResetResult(null);
+                                      setResetPasswordForm({
+                                        customPassword: '',
+                                        autoGenerate: true,
+                                      });
+                                      setIsResetPasswordModalOpen(true);
+                                    }}
+                                    className="p-1.5 rounded-lg hover:bg-slate-100 text-amber-600 hover:text-amber-800 transition-colors"
+                                    title="Reset credentials / temporary password"
+                                  >
+                                    <KeyRound className="w-4 h-4" />
+                                  </button>
 
-                              {/* Activate / Deactivate Toggle */}
-                              <button
-                                type="button"
-                                disabled={Boolean(isCurrentUser && user.isActive)}
-                                onClick={() => {
-                                  setActiveUser(user);
-                                  setIsStatusConfirmModalOpen(true);
-                                }}
-                                className={`p-1.5 rounded-lg transition-colors ${user.isActive
-                                    ? 'hover:bg-rose-50 text-rose-600 hover:text-rose-800'
-                                    : 'hover:bg-emerald-50 text-emerald-600 hover:text-emerald-800'
-                                  } ${isCurrentUser && user.isActive ? 'opacity-40 cursor-not-allowed' : ''}`}
-                                title={
-                                  isCurrentUser && user.isActive
-                                    ? 'Cannot deactivate your own administrator account'
-                                    : user.isActive
-                                      ? 'Deactivate account access'
-                                      : 'Activate account'
-                                }
-                              >
-                                {user.isActive ? (
-                                  <Lock className="w-4 h-4" />
-                                ) : (
-                                  <Unlock className="w-4 h-4" />
-                                )}
-                              </button>
+                                  {/* Activate / Deactivate Toggle */}
+                                  <button
+                                    type="button"
+                                    disabled={Boolean(isCurrentUser && user.isActive)}
+                                    onClick={() => {
+                                      setActiveUser(user);
+                                      setIsStatusConfirmModalOpen(true);
+                                    }}
+                                    className={`p-1.5 rounded-lg transition-colors ${user.isActive
+                                      ? 'hover:bg-rose-50 text-rose-600 hover:text-rose-800'
+                                      : 'hover:bg-emerald-50 text-emerald-600 hover:text-emerald-800'
+                                      } ${isCurrentUser && user.isActive ? 'opacity-40 cursor-not-allowed' : ''}`}
+                                    title={
+                                      isCurrentUser && user.isActive
+                                        ? 'Cannot deactivate your own administrator account'
+                                        : user.isActive
+                                          ? 'Deactivate account access'
+                                          : 'Activate account'
+                                    }
+                                  >
+                                    {user.isActive ? (
+                                      <Lock className="w-4 h-4" />
+                                    ) : (
+                                      <Unlock className="w-4 h-4" />
+                                    )}
+                                  </button>
 
-                              {/* Delete Account */}
-                              <button
-                                type="button"
-                                disabled={Boolean(isCurrentUser)}
-                                onClick={() => {
-                                  setActiveUser(user);
-                                  setIsDeleteConfirmModalOpen(true);
-                                }}
-                                className={`p-1.5 rounded-lg hover:bg-rose-50 text-rose-500 hover:text-rose-700 transition-colors ${isCurrentUser ? 'opacity-30 cursor-not-allowed' : ''
-                                  }`}
-                                title={
-                                  isCurrentUser
-                                    ? 'Cannot delete your own account'
-                                    : 'Delete user account'
-                                }
-                              >
-                                <Trash2 className="w-4 h-4" />
-                              </button>
+                                  {/* Delete Account */}
+                                  <button
+                                    type="button"
+                                    disabled={Boolean(isCurrentUser)}
+                                    onClick={() => {
+                                      setActiveUser(user);
+                                      setIsDeleteConfirmModalOpen(true);
+                                    }}
+                                    className={`p-1.5 rounded-lg hover:bg-rose-50 text-rose-500 hover:text-rose-700 transition-colors ${isCurrentUser ? 'opacity-30 cursor-not-allowed' : ''
+                                      }`}
+                                    title={
+                                      isCurrentUser
+                                        ? 'Cannot delete your own account'
+                                        : 'Delete user account'
+                                    }
+                                  >
+                                    <Trash2 className="w-4 h-4" />
+                                  </button>
+                                </>
+                              )}
                             </div>
                           </td>
                         </tr>
@@ -1786,58 +1365,58 @@ export const UserManagementDashboard: React.FC<UserManagementDashboardProps> = (
                         ? Object.entries(log.details).filter(([, v]) => v !== undefined && v !== null && v !== '')
                         : [];
                     return (
-                    <tr key={log.id} className="hover:bg-slate-50/50">
-                      <td className="py-2.5 px-4 font-mono text-slate-500 whitespace-nowrap">
-                        {log.createdAt ? new Date(log.createdAt).toLocaleString() : '-'}
-                      </td>
-                      <td className="py-2.5 px-4">
-                        <div className="font-semibold text-slate-900">
-                          {log.actor?.name || log.actorEmail || 'System'}
-                        </div>
-                        <div className="text-[10px] text-slate-500">
-                          {(log.actor?.email && log.actor?.name !== log.actor?.email ? `${log.actor.email} · ` : '')}
-                          {log.actor?.role || log.actorRole || '-'}
-                        </div>
-                      </td>
-                      <td className="py-2.5 px-4">
-                        <span className="px-2 py-0.5 rounded font-mono font-bold text-[10px] bg-slate-100 text-slate-800 border border-slate-200">
-                          {log.action}
-                        </span>
-                      </td>
-                      <td className="py-2.5 px-4 text-slate-600">
-                        <span className="font-medium">{log.resourceType}</span>
-                        {log.resourceId && (
-                          <span className="text-slate-400 font-mono text-[10px] ml-1">
-                            ({String(log.resourceId).slice(-6)})
-                          </span>
-                        )}
-                      </td>
-                      <td className="py-2.5 px-4 text-[11px] text-slate-600 max-w-[240px]">
-                        {detailEntries.length > 0 ? (
-                          <div className="truncate" title={detailEntries.map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(', ') : String(v)}`).join(' · ')}>
-                            {detailEntries
-                              .slice(0, 2)
-                              .map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(', ') : String(v)}`)
-                              .join(' · ')}
+                      <tr key={log.id} className="hover:bg-slate-50/50">
+                        <td className="py-2.5 px-4 font-mono text-slate-500 whitespace-nowrap">
+                          {log.createdAt ? new Date(log.createdAt).toLocaleString() : '-'}
+                        </td>
+                        <td className="py-2.5 px-4">
+                          <div className="font-semibold text-slate-900">
+                            {log.actor?.name || log.actorEmail || 'System'}
                           </div>
-                        ) : (
-                          <span className="text-slate-300">—</span>
-                        )}
-                      </td>
-                      <td className="py-2.5 px-4">
-                        <span
-                          className={`px-2 py-0.5 rounded-full font-bold text-[10px] ${log.outcome === 'SUCCESS'
+                          <div className="text-[10px] text-slate-500">
+                            {(log.actor?.email && log.actor?.name !== log.actor?.email ? `${log.actor.email} · ` : '')}
+                            {log.actor?.role || log.actorRole || '-'}
+                          </div>
+                        </td>
+                        <td className="py-2.5 px-4">
+                          <span className="px-2 py-0.5 rounded font-mono font-bold text-[10px] bg-slate-100 text-slate-800 border border-slate-200">
+                            {log.action}
+                          </span>
+                        </td>
+                        <td className="py-2.5 px-4 text-slate-600">
+                          <span className="font-medium">{log.resourceType}</span>
+                          {log.resourceId && (
+                            <span className="text-slate-400 font-mono text-[10px] ml-1">
+                              ({String(log.resourceId).slice(-6)})
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-2.5 px-4 text-[11px] text-slate-600 max-w-[240px]">
+                          {detailEntries.length > 0 ? (
+                            <div className="truncate" title={detailEntries.map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(', ') : String(v)}`).join(' · ')}>
+                              {detailEntries
+                                .slice(0, 2)
+                                .map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(', ') : String(v)}`)
+                                .join(' · ')}
+                            </div>
+                          ) : (
+                            <span className="text-slate-300">—</span>
+                          )}
+                        </td>
+                        <td className="py-2.5 px-4">
+                          <span
+                            className={`px-2 py-0.5 rounded-full font-bold text-[10px] ${log.outcome === 'SUCCESS'
                               ? 'bg-emerald-100 text-emerald-800'
                               : 'bg-rose-100 text-rose-800'
-                            }`}
-                        >
-                          {log.outcome}
-                        </span>
-                      </td>
-                      <td className="py-2.5 px-4 font-mono text-slate-400 text-[11px]">
-                        {log.ipAddress || '-'}
-                      </td>
-                    </tr>
+                              }`}
+                          >
+                            {log.outcome}
+                          </span>
+                        </td>
+                        <td className="py-2.5 px-4 font-mono text-slate-400 text-[11px]">
+                          {log.ipAddress || '-'}
+                        </td>
+                      </tr>
                     );
                   })
                 )}
@@ -2034,8 +1613,8 @@ export const UserManagementDashboard: React.FC<UserManagementDashboardProps> = (
                     <label
                       key={roleOpt.id}
                       className={`p-3 rounded-xl border flex flex-col cursor-pointer transition-all ${createForm.role === roleOpt.id
-                          ? 'border-blue-500 bg-blue-50/50 ring-2 ring-blue-500/20'
-                          : 'border-slate-200 bg-slate-50/50 hover:bg-slate-100/50'
+                        ? 'border-blue-500 bg-blue-50/50 ring-2 ring-blue-500/20'
+                        : 'border-slate-200 bg-slate-50/50 hover:bg-slate-100/50'
                         }`}
                     >
                       <div className="flex items-center justify-between mb-1">
@@ -2407,8 +1986,8 @@ export const UserManagementDashboard: React.FC<UserManagementDashboardProps> = (
                 </span>
                 <span
                   className={`text-[10px] px-2 py-0.5 rounded border font-semibold ${activeUser.passwordChangeRequired
-                      ? 'bg-amber-500/20 text-amber-300 border-amber-500/30'
-                      : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
+                    ? 'bg-amber-500/20 text-amber-300 border-amber-500/30'
+                    : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
                     }`}
                 >
                   {activeUser.passwordChangeRequired ? 'Change Required On Login' : 'Password Active'}
@@ -2648,8 +2227,8 @@ export const UserManagementDashboard: React.FC<UserManagementDashboardProps> = (
                 disabled={statusSubmitting}
                 onClick={handleStatusToggle}
                 className={`flex-1 py-2.5 rounded-xl text-white text-xs font-bold flex items-center justify-center gap-1.5 ${activeUser.isActive
-                    ? 'bg-rose-600 hover:bg-rose-700'
-                    : 'bg-emerald-600 hover:bg-emerald-700'
+                  ? 'bg-rose-600 hover:bg-rose-700'
+                  : 'bg-emerald-600 hover:bg-emerald-700'
                   }`}
               >
                 {statusSubmitting ? 'Updating...' : activeUser.isActive ? 'Yes, Deactivate' : 'Yes, Activate'}

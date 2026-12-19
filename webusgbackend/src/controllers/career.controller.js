@@ -4,6 +4,7 @@ const { StatusCodes } = require('http-status-codes');
 const Career = require('../models/Career');
 const AppError = require('../utils/appError');
 const { logAudit } = require('../services/audit.service');
+const { hasPermission, PERMISSIONS } = require('../config/roles');
 const {
   isCareerDeadlineReached,
   getEffectiveCareerStatus,
@@ -17,10 +18,12 @@ async function listCareers(req, res, next) {
     const { department, isPublished, search, page = 1, limit = 50 } = req.query;
     const filter = {};
 
+    const canViewUnpublished = Boolean(req.user && hasPermission(req.user.role, PERMISSIONS.CAREERS_READ));
+
     if (department) filter.department = department;
-    if (isPublished !== undefined && !req.user) {
+    if (isPublished !== undefined && !canViewUnpublished) {
       filter.isPublished = isPublished === 'true';
-    } else if (!req.user) {
+    } else if (!canViewUnpublished) {
       filter.isPublished = true;
     }
 
@@ -54,8 +57,8 @@ async function listCareers(req, res, next) {
       await Career.updateMany({ _id: { $in: expiredIds } }, { $set: { status: 'archived' } });
     }
 
-    // Public visitors do NOT see hidden or archived/expired job postings
-    const visibleCareers = req.user
+    // Public visitors and non-HR roles do NOT see hidden or archived/expired job postings
+    const visibleCareers = canViewUnpublished
       ? normalizedCareers
       : normalizedCareers.filter((c) => isCareerPubliclyVisible(c));
 
@@ -96,7 +99,8 @@ async function getCareer(req, res, next) {
     obj.status = getEffectiveCareerStatus(career);
     obj.deadlineExpired = expired;
 
-    if (!req.user && !isCareerPubliclyVisible(obj)) {
+    const canViewUnpublished = Boolean(req.user && hasPermission(req.user.role, PERMISSIONS.CAREERS_READ));
+    if (!canViewUnpublished && !isCareerPubliclyVisible(obj)) {
       throw new AppError('This vacancy is archived or no longer publicly visible.', StatusCodes.NOT_FOUND, {
         code: 'CAREER_UNAVAILABLE',
       });

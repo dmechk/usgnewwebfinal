@@ -4,11 +4,13 @@ import { SACCO_INFO, THEME_OPTIONS, INITIAL_NAV_ITEMS, INITIAL_HEADER_ADVERTS } 
 import {
   Phone, Smartphone, Menu, X, Mail, Shield, LogOut, Settings, Palette,
   Check, ImageIcon, Compass, Users, Layers, Briefcase, Bell, Quote, UserCheck,
-  Megaphone, EyeOff, Edit2,
+  Megaphone, EyeOff, Edit2, ChevronDown, User as UserIcon, Moon, Sun,
 } from 'lucide-react';
 import { ImigongoRibbon } from './ImigongoPattern';
 import { TailwindClasses } from '../constants/tailwindClasses';
 import defaultLogo from '../assets/images/usglogo.png';
+import { getUploadUrl } from '../services/api';
+import { normalizeRole, isReadOnlyRole, isTabAuthorizedForRole } from '../utils/rbac';
 
 interface HeaderProps {
   currentLang: Language;
@@ -18,6 +20,12 @@ interface HeaderProps {
   isManagerLoggedIn: boolean;
   managerName?: string;
   userRole?: string;
+  loggedInUser?: {
+    name?: string;
+    email?: string;
+    role?: string;
+    profilePhoto?: string;
+  } | null;
   onOpenAdminConsole: (tab?: string) => void;
   onManagerLogout: () => void;
   currentTheme: ThemeColor;
@@ -38,6 +46,7 @@ export const Header: React.FC<HeaderProps> = ({
   isManagerLoggedIn,
   managerName,
   userRole,
+  loggedInUser,
   onOpenAdminConsole,
   onManagerLogout,
   currentTheme,
@@ -51,6 +60,8 @@ export const Header: React.FC<HeaderProps> = ({
 }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [themeDropdownOpen, setThemeDropdownOpen] = useState(false);
+  const [langDropdownOpen, setLangDropdownOpen] = useState(false);
+  const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
 
   useEffect(() => {
@@ -102,76 +113,86 @@ export const Header: React.FC<HeaderProps> = ({
 
       {/* Admin Status Ribbon (Strictly tailored to user's role and privileges) */}
       {isManagerLoggedIn && (() => {
-        const role = (userRole || localStorage.getItem('ubumwe_user_role') || 'ADMIN_IT').toUpperCase();
+        const role = normalizeRole(userRole || loggedInUser?.role || localStorage.getItem('ubumwe_user_role') || 'ADMIN_IT');
         const isHR = role === 'ADMIN_HR';
         const isMediaAdmin = role === 'ADMIN';
         const isDAF = role === 'DAF';
         const isMD = role === 'MD';
         const isLoanOfficer = role === 'LOAN_OFFICER';
         const isSuperAdmin = role === 'ADMIN_IT' || role === 'admin';
+        const isReadOnly = isReadOnlyRole(role);
+        const displayName = loggedInUser?.name || managerName || saccoInfo.email;
+        const initials = displayName
+          .split(' ')
+          .filter(Boolean)
+          .slice(0, 2)
+          .map((p) => p[0]?.toUpperCase() || '')
+          .join('') || 'US';
 
         return (
           <div className="bg-emerald-950 text-white text-xs py-1.5 px-4 sm:px-8 border-b border-emerald-800 flex flex-wrap items-center justify-between gap-2 shadow-inner">
             <div className="flex items-center gap-2">
               <Shield className="w-3.5 h-3.5 text-emerald-400" />
               <span>
-                <strong className="text-emerald-300 font-mono">[{role}]</strong> {managerName || saccoInfo.email} ·{' '}
+                <strong className="text-emerald-300 font-mono">[{role}]</strong> {displayName} ·{' '}
                 <span className="text-emerald-400 text-[11px] font-medium">
-                  {isLoanOfficer ? 'Credit & Member Loans Operations Privileges' :
-                    isHR ? 'Human Resources & Recruitment Privileges' :
-                      isDAF ? 'Finance, Careers & KYC Loan Privileges' :
-                        isMD ? 'Executive Management & Governance Privileges' :
-                          isMediaAdmin ? 'Media, Gallery & News Privileges' :
-                            'Full System & Infrastructure Privileges'}
+                  {
+                    isLoanOfficer ? 'Credit & Member Loans Operations' :
+                      isHR ? 'HR & Recruitment Operations' :
+                        isDAF ? 'DAF Recruitment Operations' :
+                          isMD ? 'Executive Oversight (Read-Only)' :
+                            isMediaAdmin ? 'Media, Communications & Inquiry Desk' :
+                              'Full System & Infrastructure Privileges'
+                  }
                 </span>
               </span>
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-              {/* Loan Officer Shortcuts */}
-              {(isLoanOfficer || isDAF || isSuperAdmin) && (
+              {/* Loan Officer & IT/MD Shortcuts (DAF has NO financial module access) */}
+              {(isLoanOfficer || isSuperAdmin || isMD) && (
                 <button
                   type="button"
                   onClick={() => onOpenAdminConsole('applications')}
                   className="text-[11px] bg-emerald-800 hover:bg-emerald-700 px-2.5 py-0.5 rounded font-bold flex items-center gap-1 transition-colors cursor-pointer text-white shadow-xs"
-                  title="Manage KYC & Member Loan Applications"
+                  title="KYC & Member Loan Requests"
                 >
                   <UserCheck className="w-3 h-3 text-emerald-300" />
                   <span>KYC &amp; Loans</span>
                 </button>
               )}
 
-              {(isLoanOfficer || isDAF || isSuperAdmin) && (
+              {(isLoanOfficer || isSuperAdmin || isMD) && (
                 <button
                   type="button"
                   onClick={() => onOpenAdminConsole('products')}
                   className="text-[11px] bg-emerald-800 hover:bg-emerald-700 px-2.5 py-0.5 rounded font-medium flex items-center gap-1 transition-colors cursor-pointer"
-                  title="Manage Financial Products"
+                  title="Financial Products"
                 >
                   <Layers className="w-3 h-3 text-emerald-300" />
                   <span>Loan Products</span>
                 </button>
               )}
 
-              {/* HR Authorized Shortcuts */}
-              {!isLoanOfficer && (isHR || isSuperAdmin || isMD) && (
+              {/* HR & DAF Authorized Shortcuts */}
+              {(isHR || isDAF || isSuperAdmin || isMD) && (
                 <button
                   type="button"
                   onClick={() => onOpenAdminConsole('job-applicants')}
                   className="text-[11px] bg-emerald-800 hover:bg-emerald-700 px-2.5 py-0.5 rounded font-bold flex items-center gap-1 transition-colors cursor-pointer text-white shadow-xs"
-                  title="Manage Job Applicants (Status, Deliberation Comments, Dossiers)"
+                  title="Job Candidates"
                 >
                   <Users className="w-3 h-3 text-emerald-300" />
-                  <span>Applicants</span>
+                  <span>Candidates</span>
                 </button>
               )}
 
-              {!isLoanOfficer && (isHR || isDAF || isSuperAdmin || isMD) && (
+              {(isHR || isDAF || isSuperAdmin || isMD) && (
                 <button
                   type="button"
                   onClick={() => onOpenAdminConsole('careers')}
                   className="text-[11px] bg-emerald-800 hover:bg-emerald-700 px-2.5 py-0.5 rounded font-medium flex items-center gap-1 transition-colors cursor-pointer"
-                  title="Manage Careers & Job Vacancies"
+                  title="Job Vacancies"
                 >
                   <Briefcase className="w-3 h-3 text-emerald-300" />
                   <span>Vacancies</span>
@@ -179,45 +200,43 @@ export const Header: React.FC<HeaderProps> = ({
               )}
 
               {/* Media Admin Shortcuts */}
-              {!isLoanOfficer && (isMediaAdmin || isSuperAdmin) && (
+              {(isMediaAdmin || isSuperAdmin || isMD) && (
                 <button
                   type="button"
                   onClick={() => onOpenAdminConsole('moments')}
                   className="text-[11px] bg-emerald-800 hover:bg-emerald-700 px-2.5 py-0.5 rounded font-medium flex items-center gap-1 transition-colors cursor-pointer"
-                  title="Manage Gallery Moments"
+                  title="Photo Moments"
                 >
                   <ImageIcon className="w-3 h-3 text-emerald-300" />
-                  <span>Gallery</span>
+                  <span>Moments</span>
                 </button>
               )}
 
-              {!isLoanOfficer && (isMediaAdmin || isSuperAdmin) && (
+              {(isMediaAdmin || isSuperAdmin || isMD) && (
                 <button
                   type="button"
                   onClick={() => onOpenAdminConsole('announcements')}
                   className="text-[11px] bg-emerald-800 hover:bg-emerald-700 px-2.5 py-0.5 rounded font-medium flex items-center gap-1 transition-colors cursor-pointer"
-                  title="Manage News & Bulletins"
+                  title="Bulletins & News"
                 >
                   <Bell className="w-3 h-3 text-emerald-300" />
                   <span>Bulletins</span>
                 </button>
               )}
 
-              {/* MD Leadership Shortcuts */}
-              {!isLoanOfficer && (isMD || isSuperAdmin) && (
+              {(isMediaAdmin || isSuperAdmin) && !isReadOnly && (
                 <button
                   type="button"
-                  onClick={() => onOpenAdminConsole('messages')}
+                  onClick={() => onOpenAdminConsole('header-adverts')}
                   className="text-[11px] bg-emerald-800 hover:bg-emerald-700 px-2.5 py-0.5 rounded font-medium flex items-center gap-1 transition-colors cursor-pointer"
-                  title="Executive Messages"
+                  title="Header Marquee Adverts"
                 >
-                  <Quote className="w-3 h-3 text-emerald-300" />
-                  <span>Messages</span>
+                  <Megaphone className="w-3 h-3 text-emerald-300" />
+                  <span>Adverts</span>
                 </button>
               )}
 
-              {/* Super Admin Technical Config */}
-              {!isLoanOfficer && isSuperAdmin && (
+              {isSuperAdmin && (
                 <button
                   type="button"
                   onClick={() => onOpenAdminConsole('navigation')}
@@ -229,35 +248,71 @@ export const Header: React.FC<HeaderProps> = ({
                 </button>
               )}
 
-              {!isLoanOfficer && (isMediaAdmin || isSuperAdmin || isMD) && (
-                <button
-                  type="button"
-                  onClick={() => onOpenAdminConsole('header-adverts')}
-                  className="text-[11px] bg-emerald-800 hover:bg-emerald-700 px-2.5 py-0.5 rounded font-medium flex items-center gap-1 transition-colors cursor-pointer"
-                  title="Manage Header Marquee Adverts (CRUD & Visibility)"
-                >
-                  <Megaphone className="w-3 h-3 text-emerald-300" />
-                  <span>Adverts</span>
-                </button>
-              )}
-
               <button
                 type="button"
-                onClick={() => onOpenAdminConsole()}
+                onClick={() => onOpenAdminConsole('overview')}
                 className="text-[11px] bg-emerald-600 hover:bg-emerald-500 text-white px-2.5 py-0.5 rounded font-bold transition-colors flex items-center gap-1 cursor-pointer shadow-2xs"
               >
                 <Settings className="w-3 h-3" />
-                <span>Console</span>
+                <span>Dashboard</span>
               </button>
 
-              <button
-                type="button"
-                onClick={onManagerLogout}
-                className="text-[11px] text-emerald-300 hover:text-white flex items-center gap-1 transition-colors ml-1 cursor-pointer"
-              >
-                <LogOut className="w-3 h-3" />
-                <span>Log Out</span>
-              </button>
+              {/* Single Authenticated Profile Dropdown with Logout */}
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setProfileDropdownOpen((prev) => !prev)}
+                  className="flex items-center gap-1.5 pl-1.5 pr-2 py-0.5 bg-emerald-900 hover:bg-emerald-800 border border-emerald-700 rounded-full transition-colors cursor-pointer"
+                  title="Account Profile & Logout"
+                >
+                  {loggedInUser?.profilePhoto ? (
+                    <img
+                      src={getUploadUrl(loggedInUser.profilePhoto)}
+                      alt={displayName}
+                      className="w-5 h-5 rounded-full object-cover border border-emerald-400"
+                    />
+                  ) : (
+                    <span className="w-5 h-5 rounded-full bg-emerald-600 text-white text-[10px] font-bold flex items-center justify-center">
+                      {initials}
+                    </span>
+                  )}
+                  <ChevronDown className="w-3 h-3 text-emerald-300" />
+                </button>
+
+                {profileDropdownOpen && (
+                  <div className="absolute right-0 mt-2 w-56 bg-white text-slate-900 rounded-xl shadow-xl border border-slate-200 py-1.5 z-50">
+                    <div className="px-3 py-2 border-b border-slate-100">
+                      <p className="text-xs font-bold text-slate-900 truncate">{displayName}</p>
+                      <p className="text-[11px] text-slate-500 truncate">{loggedInUser?.email || saccoInfo.email}</p>
+                      <span className="inline-block mt-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-bold font-mono">
+                        {role}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setProfileDropdownOpen(false);
+                        onOpenAdminConsole('profile');
+                      }}
+                      className="w-full px-3 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2 cursor-pointer"
+                    >
+                      <UserIcon className="w-3.5 h-3.5 text-emerald-600" />
+                      <span>My Profile &amp; Photo</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setProfileDropdownOpen(false);
+                        onManagerLogout();
+                      }}
+                      className="w-full px-3 py-2 text-left text-xs font-bold text-rose-600 hover:bg-rose-50 flex items-center gap-2 border-t border-slate-100 cursor-pointer"
+                    >
+                      <LogOut className="w-3.5 h-3.5" />
+                      <span>Log Out</span>
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         );
@@ -294,25 +349,43 @@ export const Header: React.FC<HeaderProps> = ({
               UBUMWE SACCO · {saccoInfo.district}
             </span>
 
-            {/* Theme Color Selector */}
+            {/* Single Moon / Sun Theme & Dark Mode Control */}
             <div className="relative">
               <button
                 type="button"
                 onClick={() => setThemeDropdownOpen(!themeDropdownOpen)}
-                className="flex items-center gap-1.5 text-[11px] text-slate-300 hover:text-white px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 transition-colors border border-slate-700 cursor-pointer"
-                title="Switch Theme Color"
+                className="flex items-center justify-center p-1.5 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-amber-300 transition-colors border border-slate-700 cursor-pointer"
+                title={currentTheme === 'black' ? 'Theme & Light/Dark Mode (Currently Dark)' : 'Theme & Light/Dark Mode (Currently Light)'}
+                aria-label="Toggle Dark Mode or Switch Theme"
               >
-                <Palette className="w-3 h-3 text-amber-400" />
-                <span
-                  className="w-2.5 h-2.5 rounded-full border border-white/40"
-                  style={{ backgroundColor: THEME_OPTIONS.find((t) => t.id === currentTheme)?.primaryHex || '#047857' }}
-                />
-                <span className="hidden sm:inline">Theme</span>
+                {currentTheme === 'black' ? (
+                  <Sun className="w-3.5 h-3.5 text-amber-300" />
+                ) : (
+                  <Moon className="w-3.5 h-3.5" />
+                )}
               </button>
 
               {themeDropdownOpen && (
                 <div className="absolute right-0 mt-1 w-56 bg-slate-900 border border-slate-700 rounded-xl shadow-xl p-2 z-50 animate-in fade-in">
-                  <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider px-2 py-1 mb-1 border-b border-slate-800">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onThemeChange(currentTheme === 'black' ? 'emerald' : 'black');
+                      setThemeDropdownOpen(false);
+                    }}
+                    className="w-full flex items-center justify-between px-2.5 py-2 mb-1.5 rounded-lg text-xs font-bold bg-slate-800 hover:bg-slate-700 text-white transition-colors cursor-pointer"
+                  >
+                    <span className="flex items-center gap-2">
+                      {currentTheme === 'black' ? (
+                        <Sun className="w-3.5 h-3.5 text-amber-300" />
+                      ) : (
+                        <Moon className="w-3.5 h-3.5 text-emerald-300" />
+                      )}
+                      <span>{currentTheme === 'black' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}</span>
+                    </span>
+                  </button>
+
+                  <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider px-2 py-1 mb-1 border-t border-b border-slate-800">
                     Whole System Theme Color
                   </div>
                   <div className="space-y-1">
@@ -353,38 +426,64 @@ export const Header: React.FC<HeaderProps> = ({
               )}
             </div>
 
-            {/* Language Switcher */}
-            <div className="flex items-center rounded-md bg-slate-800 p-0.5 border border-slate-700">
+            {/* Language Switcher Dropdown */}
+            <div className="relative">
               <button
                 type="button"
-                onClick={() => onLanguageChange('en')}
-                className={`px-2 py-0.5 text-[11px] font-bold rounded cursor-pointer transition-colors ${currentLang === 'en'
-                  ? 'bg-emerald-600 text-white'
-                  : 'text-slate-400 hover:text-white'
-                  }`}
+                onClick={() => {
+                  setLangDropdownOpen((prev) => !prev);
+                  setThemeDropdownOpen(false);
+                }}
+                className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white text-[11px] font-semibold border border-slate-700 transition-colors cursor-pointer"
+                aria-label="Select language"
+                title="Select language"
               >
-                EN
+                <span>
+                  {currentLang === 'rw'
+                    ? 'Kinyarwanda'
+                    : currentLang === 'fr'
+                      ? 'Français'
+                      : 'English'}
+                </span>
+                <ChevronDown
+                  className={`w-3.5 h-3.5 text-slate-400 transition-transform ${langDropdownOpen ? 'rotate-180' : ''}`}
+                />
               </button>
-              <button
-                type="button"
-                onClick={() => onLanguageChange('rw')}
-                className={`px-2 py-0.5 text-[11px] font-bold rounded cursor-pointer transition-colors ${currentLang === 'rw'
-                  ? 'bg-emerald-600 text-white'
-                  : 'text-slate-400 hover:text-white'
-                  }`}
-              >
-                RW
-              </button>
-              <button
-                type="button"
-                onClick={() => onLanguageChange('fr')}
-                className={`px-2 py-0.5 text-[11px] font-bold rounded cursor-pointer transition-colors ${currentLang === 'fr'
-                  ? 'bg-emerald-600 text-white'
-                  : 'text-slate-400 hover:text-white'
-                  }`}
-              >
-                FR
-              </button>
+
+              {langDropdownOpen && (
+                <div className="absolute right-0 mt-1 w-40 bg-slate-900 border border-slate-700 rounded-xl shadow-xl p-1.5 z-50 animate-in fade-in">
+                  {(
+                    [
+                      { code: 'en', label: 'English', badge: 'EN' },
+                      { code: 'rw', label: 'Kinyarwanda', badge: 'RW' },
+                      { code: 'fr', label: 'Français', badge: 'FR' },
+                    ] as const
+                  ).map((lang) => {
+                    const isSelected = currentLang === lang.code;
+                    return (
+                      <button
+                        key={lang.code}
+                        type="button"
+                        onClick={() => {
+                          onLanguageChange(lang.code);
+                          setLangDropdownOpen(false);
+                        }}
+                        className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs transition-colors cursor-pointer ${isSelected
+                          ? 'bg-emerald-700 text-white font-bold'
+                          : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                          }`}
+                      >
+                        <span>{lang.label}</span>
+                        {isSelected ? (
+                          <Check className="w-3.5 h-3.5 text-emerald-200" />
+                        ) : (
+                          <span className="text-[10px] font-mono text-slate-500">{lang.badge}</span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -442,9 +541,8 @@ export const Header: React.FC<HeaderProps> = ({
                         key={`${ad.id}-${idx}`}
                         type="button"
                         onClick={() => handleAdvertClick(ad)}
-                        className={`inline-flex items-center gap-2 text-xs whitespace-nowrap transition-colors ${
-                          isClickable ? 'cursor-pointer hover:text-amber-200' : 'cursor-default'
-                        }`}
+                        className={`inline-flex items-center gap-2 text-xs whitespace-nowrap transition-colors ${isClickable ? 'cursor-pointer hover:text-amber-200' : 'cursor-default'
+                          }`}
                       >
                         <span className="px-2 py-0.5 rounded-md bg-emerald-950/60 border border-emerald-600/50 text-[10px] font-black tracking-wider text-emerald-200">
                           {getAdvertBadge(ad)}
@@ -457,31 +555,35 @@ export const Header: React.FC<HeaderProps> = ({
                 </div>
               </div>
 
-              {/* Quick Admin Controls */}
-              {isManagerLoggedIn && (
-                <div className="shrink-0 flex items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={() => onOpenAdminConsole('header-adverts')}
-                    className="px-2 py-0.5 bg-emerald-950/70 hover:bg-emerald-950 text-emerald-100 rounded text-[10px] font-bold flex items-center gap-1 border border-emerald-600/50 cursor-pointer"
-                    title="Manage Header Adverts (CRUD)"
-                  >
-                    <Edit2 className="w-2.5 h-2.5" />
-                    <span className="hidden sm:inline">Edit</span>
-                  </button>
-                  {onToggleHeaderAdverts && (
+              {/* Quick Admin Controls (Strictly ADMIN Media & ADMIN_IT) */}
+              {isManagerLoggedIn && (() => {
+                const r = normalizeRole(userRole || loggedInUser?.role || localStorage.getItem('ubumwe_user_role') || '');
+                if (r !== 'ADMIN' && r !== 'ADMIN_IT' && r !== 'admin') return null;
+                return (
+                  <div className="shrink-0 flex items-center gap-1">
                     <button
                       type="button"
-                      onClick={onToggleHeaderAdverts}
-                      className="px-2 py-0.5 bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 rounded text-[10px] font-bold flex items-center gap-1 border border-amber-400/40 cursor-pointer"
-                      title="Hide Header Marquee Advert"
+                      onClick={() => onOpenAdminConsole('header-adverts')}
+                      className="px-2 py-0.5 bg-emerald-950/70 hover:bg-emerald-950 text-emerald-100 rounded text-[10px] font-bold flex items-center gap-1 border border-emerald-600/50 cursor-pointer"
+                      title="Manage Header Adverts (CRUD)"
                     >
-                      <EyeOff className="w-2.5 h-2.5" />
-                      <span className="hidden sm:inline">Hide</span>
+                      <Edit2 className="w-2.5 h-2.5" />
+                      <span className="hidden sm:inline">Edit</span>
                     </button>
-                  )}
-                </div>
-              )}
+                    {onToggleHeaderAdverts && (
+                      <button
+                        type="button"
+                        onClick={onToggleHeaderAdverts}
+                        className="px-2 py-0.5 bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 rounded text-[10px] font-bold flex items-center gap-1 border border-amber-400/40 cursor-pointer"
+                        title="Hide Header Marquee Advert"
+                      >
+                        <EyeOff className="w-2.5 h-2.5" />
+                        <span className="hidden sm:inline">Hide</span>
+                      </button>
+                    )}
+                  </div>
+                );
+              })()}
             </div>
           </div>
         );
@@ -638,50 +740,61 @@ export const Header: React.FC<HeaderProps> = ({
               </div>
             </div>
 
-            {/* Authenticated Manager Actions */}
-            {isManagerLoggedIn && (
-              <div className="p-3 bg-emerald-50 rounded-xl border border-emerald-200 space-y-2">
-                <div className="flex items-center gap-2 text-xs font-bold text-emerald-900">
-                  <Shield className="w-4 h-4 text-emerald-700" />
-                  <span>Manager Session Active</span>
-                </div>
-                <div className="grid grid-cols-2 gap-2">
+            {/* Authenticated Manager Actions (Strictly Role-Authorized) */}
+            {isManagerLoggedIn && (() => {
+              const r = normalizeRole(userRole || loggedInUser?.role || localStorage.getItem('ubumwe_user_role') || '');
+              const canContact = isTabAuthorizedForRole('contact', r) && !isReadOnlyRole(r);
+              const canPictures = isTabAuthorizedForRole('pictures', r) && !isReadOnlyRole(r);
+              return (
+                <div className="p-3 bg-emerald-50 rounded-xl border border-emerald-200 space-y-2">
+                  <div className="flex items-center gap-2 text-xs font-bold text-emerald-900">
+                    <Shield className="w-4 h-4 text-emerald-700" />
+                    <span>Session Active ({r || 'STAFF'})</span>
+                  </div>
+                  {(canContact || canPictures) && (
+                    <div className="grid grid-cols-2 gap-2">
+                      {canContact && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onOpenAdminConsole('contact');
+                            setMobileMenuOpen(false);
+                          }}
+                          className="w-full py-2 bg-emerald-800 text-white rounded-lg text-xs font-bold flex items-center justify-center gap-1"
+                        >
+                          <Phone className="w-3.5 h-3.5" />
+                          <span>Edit Contacts</span>
+                        </button>
+                      )}
+                      {canPictures && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onOpenAdminConsole('pictures');
+                            setMobileMenuOpen(false);
+                          }}
+                          className="w-full py-2 bg-emerald-800 text-white rounded-lg text-xs font-bold flex items-center justify-center gap-1"
+                        >
+                          <ImageIcon className="w-3.5 h-3.5" />
+                          <span>Change Pictures</span>
+                        </button>
+                      )}
+                    </div>
+                  )}
                   <button
                     type="button"
                     onClick={() => {
-                      onOpenAdminConsole('contact');
+                      onOpenAdminConsole('overview');
                       setMobileMenuOpen(false);
                     }}
-                    className="w-full py-2 bg-emerald-800 text-white rounded-lg text-xs font-bold flex items-center justify-center gap-1"
+                    className="w-full py-2 bg-emerald-700 text-white rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 shadow-xs"
                   >
-                    <Phone className="w-3.5 h-3.5" />
-                    <span>Edit Contacts</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onOpenAdminConsole('pictures');
-                      setMobileMenuOpen(false);
-                    }}
-                    className="w-full py-2 bg-emerald-800 text-white rounded-lg text-xs font-bold flex items-center justify-center gap-1"
-                  >
-                    <ImageIcon className="w-3.5 h-3.5" />
-                    <span>Change Pictures</span>
+                    <Settings className="w-3.5 h-3.5" />
+                    <span>Open Department Dashboard</span>
                   </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    onOpenAdminConsole();
-                    setMobileMenuOpen(false);
-                  }}
-                  className="w-full py-2 bg-emerald-700 text-white rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 shadow-xs"
-                >
-                  <Settings className="w-3.5 h-3.5" />
-                  <span>Open Full Admin Console</span>
-                </button>
-              </div>
-            )}
+              );
+            })()}
           </div>
         </div>
       )}

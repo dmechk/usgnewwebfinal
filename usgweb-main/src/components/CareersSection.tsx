@@ -1582,9 +1582,9 @@ export const CareersSection: React.FC<CareersSectionProps> = ({
                 <div className="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center shrink-0">
                   <Briefcase className="w-5 h-5" />
                 </div>
-                <div>
-                  <div className="text-xl font-extrabold text-slate-900">{jobPostings.filter((j) => !isCareerClosed(j)).length}</div>
-                  <div className="text-xs text-slate-500 font-medium">Active Openings</div>
+                <div className="flex items-baseline gap-2 whitespace-nowrap">
+                  <span className="text-xl font-extrabold text-slate-900">{jobPostings.filter((j) => !isCareerClosed(j)).length}</span>
+                  <span className="text-xs text-slate-500 font-medium">Active Openings</span>
                 </div>
               </div>
 

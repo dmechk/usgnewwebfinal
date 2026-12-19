@@ -174,7 +174,7 @@ async function createUser(req, res, next) {
 async function updateUser(req, res, next) {
   try {
     const { id } = req.params;
-    const { name, email, role, isActive, password, passwordChangeRequired, phone, department } = req.body;
+    const { name, email, role, isActive, password, passwordChangeRequired, phone, department, profilePhoto } = req.body;
 
     const user = await User.findById(id);
     if (!user) {
@@ -202,6 +202,18 @@ async function updateUser(req, res, next) {
     if (role && User.ROLES.includes(role)) user.role = role;
     if (phone !== undefined) user.phone = typeof phone === 'string' ? phone.trim() : '';
     if (department !== undefined) user.department = typeof department === 'string' ? department.trim() : '';
+    if (profilePhoto !== undefined && typeof profilePhoto === 'string') {
+      const trimmedPhoto = profilePhoto.trim();
+      const isValidPhoto =
+        trimmedPhoto === '' ||
+        trimmedPhoto.startsWith('/uploads/') ||
+        trimmedPhoto.startsWith('https://') ||
+        trimmedPhoto.startsWith('http://') ||
+        trimmedPhoto.startsWith('data:image/');
+      if (isValidPhoto && trimmedPhoto.length <= 500000) {
+        user.profilePhoto = trimmedPhoto;
+      }
+    }
     if (isActive !== undefined) user.isActive = Boolean(isActive);
     if (passwordChangeRequired !== undefined) {
       user.passwordChangeRequired = Boolean(passwordChangeRequired);

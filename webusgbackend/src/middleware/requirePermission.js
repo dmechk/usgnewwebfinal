@@ -1,6 +1,5 @@
 const { AppError } = require('../utils/appError');
 const { StatusCodes } = require('http-status-codes');
-const { PERMISSIONS } = require('../config/roles');
 
 /**
  * Middleware factory that ensures the authenticated user has the specified permission.

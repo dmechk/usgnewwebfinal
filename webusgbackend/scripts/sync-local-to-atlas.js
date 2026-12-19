@@ -40,7 +40,8 @@ async function syncAll() {
         if (colName === 'users') {
           // Check if user exists by email
           const email = doc.email.toLowerCase().trim();
-          const { _id, ...dataWithoutId } = doc;
+          const dataWithoutId = { ...doc };
+          delete dataWithoutId._id;
           const existing = await atlasDb.collection(colName).findOne({ email });
           if (existing) {
             await atlasDb.collection(colName).updateOne(
@@ -52,7 +53,8 @@ async function syncAll() {
           }
         } else {
           // Upsert by _id for other collections
-          const { _id, ...dataWithoutId } = doc;
+          const dataWithoutId = { ...doc };
+          delete dataWithoutId._id;
           await atlasDb.collection(colName).updateOne(
             { _id: doc._id },
             { $set: dataWithoutId },

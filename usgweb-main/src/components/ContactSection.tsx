@@ -722,21 +722,6 @@ export const ContactSection: React.FC<ContactSectionProps> = ({
                     />
                   </div>
 
-                  {/* Direct Delivery Target Indicator */}
-                  <div className="flex items-center justify-between text-[11px] text-slate-500 bg-slate-50 border border-slate-200/80 rounded-xl px-3 py-2">
-                    <span className="flex items-center gap-1.5 font-medium">
-                      <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-                      <span>
-                        {currentLang === 'fr'
-                          ? 'Destination de livraison directe :'
-                          : currentLang === 'rw'
-                            ? 'Ubutumwa bwoherezwa kuri:'
-                            : 'Direct delivery destination:'}
-                      </span>
-                    </span>
-                    <span className="font-mono font-bold text-emerald-800">{officialEmail}</span>
-                  </div>
-
                   <button
                     type="submit"
                     disabled={isSubmitting}
