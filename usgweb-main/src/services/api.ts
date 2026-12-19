@@ -49,7 +49,7 @@ export const getAuthToken = (): string | null => {
 export const setAuthToken = (token: string): void => {
   try {
     localStorage.setItem('ubumwe_access_token', token);
-  } catch {}
+  } catch { }
 };
 
 export const clearAuthToken = (): void => {
@@ -61,14 +61,14 @@ export const clearAuthToken = (): void => {
     localStorage.removeItem('ubumwe_user_role');
     localStorage.removeItem('ubumwe_cached_staff_users');
     localStorage.removeItem('ubumwe_applications');
-  } catch {}
+  } catch { }
 };
 
 // Generic fetch wrapper with timeout, token injection, and JSON handling
 async function request<T>(
   endpoint: string,
   options: RequestInit = {},
-  timeoutMs = 15000
+  timeoutMs = 30000
 ): Promise<T> {
   const token = getAuthToken();
   const headers: Record<string, string> = {
