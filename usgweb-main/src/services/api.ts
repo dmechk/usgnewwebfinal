@@ -15,7 +15,11 @@ const getApiBaseUrl = (): string => {
     return '/api';
   }
   if (envUrl && typeof envUrl === 'string' && envUrl.trim().length > 0) {
-    return envUrl.replace(/\/+$/, '');
+    const trimmed = envUrl.trim().replace(/\/+$/, '');
+    if (/\/api(\/v\d+)?$/i.test(trimmed)) {
+      return trimmed;
+    }
+    return `${trimmed}/api`;
   }
   return '/api';
 };
