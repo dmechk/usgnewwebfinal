@@ -1995,6 +1995,7 @@ export const AdminConsoleModal: React.FC<AdminConsoleModalProps> = ({
             <table className="w-full text-left text-xs border-collapse">
               <thead className="bg-slate-50 border-b border-slate-200 text-slate-700 uppercase tracking-wider font-semibold">
                 <tr>
+                  <th className="py-3 px-3 min-w-[115px] whitespace-nowrap">Applicant ID</th>
                   <th className="py-3 px-3 min-w-[180px]">Candidate Details</th>
                   <th className="py-3 px-3 min-w-[150px]">Position Applied</th>
                   <th className="py-3 px-3 min-w-[140px]">Contact &amp; Sector</th>
@@ -2016,6 +2017,13 @@ export const AdminConsoleModal: React.FC<AdminConsoleModalProps> = ({
 
                   return (
                     <tr key={app.id} className="hover:bg-slate-50/80 transition-colors">
+                      {/* 0. Applicant ID */}
+                      <td className="py-3 px-3 whitespace-nowrap">
+                        <span className="inline-flex items-center px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 font-mono font-bold text-[11px] tracking-wide">
+                          {app.referenceNumber || app.id}
+                        </span>
+                      </td>
+
                       {/* 1. Candidate Details */}
                       <td className="py-3 px-3">
                         <div className="font-bold text-slate-900 flex items-center gap-1.5">

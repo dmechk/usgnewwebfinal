@@ -67,7 +67,7 @@ interface CareersSectionProps {
   onAddJobPosting?: (job: Omit<JobPosting, 'id' | 'postedDate'> & { postedDate?: string }) => void;
   onUpdateJobPosting?: (id: string, updated: Partial<JobPosting>) => void;
   onDeleteJobPosting?: (id: string) => void;
-  onSubmitJobApplication: (app: Omit<JobApplication, 'id' | 'appliedDate' | 'status'>) => void;
+  onSubmitJobApplication: (app: Omit<JobApplication, 'id' | 'appliedDate' | 'status'>) => Promise<string | undefined> | string | void;
   onAddJobApplication?: (app: Omit<JobApplication, 'id'>) => void;
   onUpdateJobApplicationStatus?: (id: string, status: JobApplication['status']) => void;
   onUpdateJobApplication?: (id: string, updated: Partial<JobApplication>) => void;
@@ -225,7 +225,7 @@ export const CareersSection: React.FC<CareersSectionProps> = ({
     e.preventDefault();
     const cleanRef = trackRefInput.trim();
     if (!cleanRef) {
-      setTrackError('Please enter your Application Reference Number (e.g. APP-2026-0001)');
+      setTrackError('Please enter your Application Reference Number (e.g. APID0001)');
       return;
     }
     setIsTrackingLoading(true);
@@ -346,7 +346,7 @@ export const CareersSection: React.FC<CareersSectionProps> = ({
     reader.readAsDataURL(file);
   };
 
-  const handleInPageApplySubmit = (e: React.FormEvent) => {
+  const handleInPageApplySubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const matchedJob = jobPostings.find((j) => j.id === applySelectedJobId);
     const jobStatusInfo = getCareerStatusInfo(matchedJob);
@@ -379,9 +379,7 @@ export const CareersSection: React.FC<CareersSectionProps> = ({
           ? 'Ubusabe Busanzwe bw\'Akazi'
           : 'General Employment Application';
 
-    const refCode = `UBUMWE-${Date.now().toString().slice(-6)}`;
-
-    onSubmitJobApplication({
+    const officialRef = await onSubmitJobApplication({
       jobId: applySelectedJobId || (jobPostings[0]?.id ?? 'job-general'),
       jobTitle: resolvedTitle,
       fullName: applyFullName.trim(),
@@ -399,7 +397,12 @@ export const CareersSection: React.FC<CareersSectionProps> = ({
       supportingDocuments: applySupportingDocs.length > 0 ? applySupportingDocs : undefined,
     });
 
-    setApplySubmittedRef(refCode);
+    if (!officialRef) {
+      setApplyErrorMsg('Unable to confirm your application reference from the server. Please try again.');
+      return;
+    }
+
+    setApplySubmittedRef(officialRef);
     setApplyErrorMsg('');
     setApplyFullName('');
     setApplyEmail('');
@@ -2460,6 +2463,7 @@ export const CareersSection: React.FC<CareersSectionProps> = ({
                 <table className="w-full text-left text-xs border-collapse">
                   <thead className="bg-slate-50 border-b border-slate-200 text-slate-700 uppercase tracking-wider font-semibold">
                     <tr>
+                      <th className="py-3 px-3 min-w-[115px] whitespace-nowrap">Applicant ID</th>
                       <th className="py-3 px-3 min-w-[180px]">Candidate Details</th>
                       <th className="py-3 px-3 min-w-[150px]">Position Applied</th>
                       <th className="py-3 px-3 min-w-[140px]">Contact &amp; Sector</th>
@@ -2482,6 +2486,13 @@ export const CareersSection: React.FC<CareersSectionProps> = ({
                       return (
                         <React.Fragment key={app.id}>
                           <tr className="hover:bg-slate-50/80 transition-colors">
+                            {/* 0. Applicant ID */}
+                            <td className="py-3 px-3 whitespace-nowrap">
+                              <span className="inline-flex items-center px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 font-mono font-bold text-[11px] tracking-wide">
+                                {app.referenceNumber || app.id}
+                              </span>
+                            </td>
+
                             {/* 1. Candidate Details */}
                             <td className="py-3 px-3">
                               <div className="font-bold text-slate-900 flex items-center gap-1.5">
@@ -2721,7 +2732,7 @@ export const CareersSection: React.FC<CareersSectionProps> = ({
                           {/* IN-PAGE CANDIDATE REVIEW & EVALUATION DRAWER (NO POPUP - EMBEDDED IN ROW) */}
                           {inPageReviewAppId === app.id && (
                             <tr className="bg-slate-50 border-y-2 border-emerald-500/40 animate-in fade-in">
-                              <td colSpan={7} className="p-4 sm:p-6 space-y-4">
+                              <td colSpan={8} className="p-4 sm:p-6 space-y-4">
                                 <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
                                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
                                     <div>
@@ -3031,7 +3042,7 @@ export const CareersSection: React.FC<CareersSectionProps> = ({
                         required
                         value={trackRefInput}
                         onChange={(e) => setTrackRefInput(e.target.value.toUpperCase())}
-                        placeholder="e.g. APP-2026-0001"
+                        placeholder="e.g. APID0001"
                         className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-mono tracking-wider uppercase focus:bg-white focus:border-emerald-600 focus:outline-hidden"
                       />
                     </div>

@@ -14,7 +14,7 @@ interface JobApplyPageProps {
   jobPostings: JobPosting[];
   currentLang: string;
   onBack: () => void;
-  onSubmit: (app: Omit<JobApplication, 'id' | 'appliedDate' | 'status'>) => void;
+  onSubmit: (app: Omit<JobApplication, 'id' | 'appliedDate' | 'status'>) => Promise<string | undefined> | string | void;
 }
 
 export const JobApplyPage: React.FC<JobApplyPageProps> = ({
@@ -75,7 +75,7 @@ export const JobApplyPage: React.FC<JobApplyPageProps> = ({
     reader.readAsDataURL(file);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (selectedJob && selectedStatus.isClosed) {
       setErrorMsg(
@@ -93,8 +93,7 @@ export const JobApplyPage: React.FC<JobApplyPageProps> = ({
       setErrorMsg('Rwandan National ID must be exactly 16 digits.');
       return;
     }
-    const ref = `UBUMWE-${Date.now().toString().slice(-6)}`;
-    onSubmit({
+    const officialRef = await onSubmit({
       jobId: selectedJob?.id || 'job-general',
       jobTitle,
       fullName: fullName.trim(),
@@ -111,7 +110,11 @@ export const JobApplyPage: React.FC<JobApplyPageProps> = ({
       motivationLetterFileData: motivFileData || undefined,
       supportingDocuments: supportingDocuments.length > 0 ? supportingDocuments : undefined,
     });
-    setSubmitted(ref);
+    if (!officialRef) {
+      setErrorMsg('Unable to confirm submission reference from the server. Please try again.');
+      return;
+    }
+    setSubmitted(officialRef);
     setErrorMsg('');
   };
 

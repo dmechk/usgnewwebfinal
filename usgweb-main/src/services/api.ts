@@ -489,6 +489,7 @@ export const applicantsApi = {
     return request<{
       success: boolean;
       message: string;
+      referenceNumber?: string;
       data: { applicant: any };
     }>('/applicants', {
       method: 'POST',

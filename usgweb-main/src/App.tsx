@@ -1142,6 +1142,7 @@ export default function App() {
         };
         const mapped: JobApplication[] = res.data.applicants.map((a: any) => ({
           id: String(a.id || a._id || ''),
+          referenceNumber: a.referenceNumber || undefined,
           jobId: String(a.careerId?._id || a.careerId || a.jobId || 'job-general'),
           jobTitle: a.jobTitle || 'SACCO Professional Position',
           fullName: a.fullName,
@@ -2321,11 +2322,13 @@ export default function App() {
     }
   };
 
-  const handleSubmitJobApplication = (app: Omit<JobApplication, 'id' | 'appliedDate' | 'status'>) => {
+  const handleSubmitJobApplication = async (
+    app: Omit<JobApplication, 'id' | 'appliedDate' | 'status'>
+  ): Promise<string | undefined> => {
     const targetJob = jobPostings.find((j) => j.id === app.jobId);
     if (targetJob && isCareerClosed(targetJob)) {
       console.warn('[Careers] Blocked submission for closed/expired vacancy:', targetJob.titleEn);
-      return;
+      return undefined;
     }
     const tempId = `job-app-${Date.now()}`;
     const newApp: JobApplication = {
@@ -2336,9 +2339,8 @@ export default function App() {
     };
     setJobApplications((prev) => [newApp, ...prev]);
 
-    // Asynchronously submit to backend MongoDB
-    applicantsApi
-      .submit({
+    try {
+      const res = await applicantsApi.submit({
         jobId: app.jobId,
         jobTitle: app.jobTitle,
         fullName: app.fullName,
@@ -2354,17 +2356,30 @@ export default function App() {
         motivationLetterFileName: app.motivationLetterFileName,
         motivationLetterFileData: app.motivationLetterFileData,
         supportingDocuments: app.supportingDocuments,
-      })
-      .then((res) => {
-        if (res?.data?.applicant?.id) {
-          setJobApplications((prev) =>
-            prev.map((a) => (a.id === tempId ? { ...a, id: res.data.applicant.id } : a))
-          );
-        }
-      })
-      .catch((err) => {
-        console.warn('[Backend] Async job application submission fallback to local:', err?.message || err);
       });
+
+      const createdId = res?.data?.applicant?.id;
+      const officialRef = res?.referenceNumber || res?.data?.applicant?.referenceNumber;
+
+      if (createdId || officialRef) {
+        setJobApplications((prev) =>
+          prev.map((a) =>
+            a.id === tempId
+              ? {
+                  ...a,
+                  ...(createdId ? { id: createdId } : {}),
+                  ...(officialRef ? { referenceNumber: officialRef } : {}),
+                }
+              : a
+          )
+        );
+      }
+
+      return officialRef;
+    } catch (err: any) {
+      console.warn('[Backend] Async job application submission note:', err?.message || err);
+      return undefined;
+    }
   };
 
   const handleUpdateJobApplicationStatus = (id: string, status: JobApplication['status']) => {
