@@ -10,6 +10,9 @@ console.log('=== Step 1: Checking Frontend Directory ===');
 console.log('Frontend:', frontendDir);
 console.log('Backend :', backendDir);
 
+console.log('=== Step 1.5: Installing Backend Dependencies ===');
+execSync('npm install --omit=dev --no-audit', { cwd: backendDir, stdio: 'inherit' });
+
 if (fs.existsSync(frontendDir)) {
   console.log('=== Step 2: Installing Frontend Dependencies ===');
   try {
