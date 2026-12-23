@@ -46,7 +46,7 @@ describe('Full Workflow Integration Tests - Ubumwe SACCO System Features', () =>
       expect(res.status).toBe(201);
       expect(res.body.success).toBe(true);
       expect(res.body.referenceNumber).toBeDefined();
-      expect(res.body.referenceNumber).toMatch(/^UB-JOB-\d{4}-[A-Z0-9]{6}$/);
+      expect(res.body.referenceNumber).toMatch(/^APID\d{4,}$/);
 
       // Verify saved in MongoDB
       const saved = await Applicant.findOne({ email: 'jean.claude@example.com' });
@@ -54,6 +54,34 @@ describe('Full Workflow Integration Tests - Ubumwe SACCO System Features', () =>
       expect(saved.referenceNumber).toBe(res.body.referenceNumber);
       expect(saved.emailNotification).toBeDefined();
       expect(['PENDING', 'SENT', 'FAILED']).toContain(saved.emailNotification.status);
+    });
+
+    it('increments APID sequentially without cap past 4 digits (APID9999 -> APID10000)', async () => {
+      await Applicant.create({
+        jobTitle: 'Teller',
+        fullName: 'Boundary Candidate',
+        email: 'boundary@example.com',
+        phone: '+250788000001',
+        referenceNumber: 'APID9999',
+      });
+
+      const res1 = await request(app).post('/api/applicants').send({
+        jobTitle: 'Teller',
+        fullName: 'Next Ten Thousand',
+        email: 'next10000@example.com',
+        phone: '+250788000002',
+      });
+      const res2 = await request(app).post('/api/applicants').send({
+        jobTitle: 'Teller',
+        fullName: 'Next Ten Thousand One',
+        email: 'next10001@example.com',
+        phone: '+250788000003',
+      });
+
+      expect(res1.status).toBe(201);
+      expect(res1.body.referenceNumber).toBe('APID10000');
+      expect(res2.status).toBe(201);
+      expect(res2.body.referenceNumber).toBe('APID10001');
     });
 
     it('allows retry of application email notification', async () => {
