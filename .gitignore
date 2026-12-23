@@ -34,3 +34,6 @@ temp/
 Thumbs.db
 .vscode/
 .idea/
+
+# Nested local working directory (do not commit as broken gitlink/submodule)
+project-opencode/
