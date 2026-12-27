@@ -5,6 +5,11 @@
 
 const getApiBaseUrl = (): string => {
   const envUrl = import.meta.env.VITE_API_BASE_URL;
+  // On Netlify deployments, always use same-origin /api so Netlify's edge proxy forwards
+  // requests server-side to Render (avoids browser CORS issues and ISP DNS/TLS blocks on *.onrender.com).
+  if (typeof window !== 'undefined' && window.location.hostname.endsWith('.netlify.app')) {
+    return '/api';
+  }
   // If running in browser over HTTPS but envUrl points to insecure http://localhost, use relative /api
   if (
     typeof window !== 'undefined' &&

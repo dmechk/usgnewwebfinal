@@ -120,7 +120,7 @@ const ChatWidget = lazy(() =>
 );
 import { Footer } from './components/Footer';
 import { Shield, Phone, ImageIcon, Compass, Settings, Quote, Briefcase, Eye, ArrowRight, LayoutGrid, Users, Video, Archive, Layers, UserCheck, Bell, LayoutDashboard } from 'lucide-react';
-import { authApi, galleryApi, newsApi, careersApi, applicantsApi, inquiryService, applicationsApi, getUploadUrl, clearAuthToken, getAuthToken, settingsApi } from './services/api';
+import { API_BASE_URL, authApi, galleryApi, newsApi, careersApi, applicantsApi, inquiryService, applicationsApi, getUploadUrl, clearAuthToken, getAuthToken, settingsApi } from './services/api';
 import {
   ADMIN_ROUTE_TAB_MAP,
   getDefaultTabForRole,
@@ -217,8 +217,7 @@ export default function App() {
 
   // ── Keep-alive ping: prevents Render free-tier cold starts ───────────────
   useEffect(() => {
-    const base = import.meta.env.VITE_API_BASE_URL || '/api';
-    const healthUrl = base.replace(/\/api$/, '') + '/api/health';
+    const healthUrl = `${API_BASE_URL.replace(/\/api(\/v\d+)?$/i, '')}/api/health`;
     const ping = () => fetch(healthUrl, { method: 'GET', cache: 'no-store' }).catch(() => { });
     ping(); // immediate ping on load
     const id = setInterval(ping, 8 * 60 * 1000); // every 8 minutes
@@ -1319,16 +1318,6 @@ export default function App() {
       fetchApplicationsFromBackend(),
     ]);
   }, [fetchSettingsFromBackend, fetchGalleryFromBackend, fetchNewsFromBackend, fetchCareersFromBackend, fetchApplicantsFromBackend, fetchInquiriesFromBackend, fetchApplicationsFromBackend]);
-
-  // ── Keep-alive ping: prevents Render free tier from sleeping (spins down after 15min idle) ──
-  useEffect(() => {
-    const ping = () => {
-      fetch('/api/health', { method: 'GET', cache: 'no-store' }).catch(() => {/* silent */ });
-    };
-    ping(); // Immediate ping on load
-    const interval = setInterval(ping, 10 * 60 * 1000); // Every 10 minutes
-    return () => clearInterval(interval);
-  }, []);
 
   // ─────────────────────────────────────────────────────────────────────────
 

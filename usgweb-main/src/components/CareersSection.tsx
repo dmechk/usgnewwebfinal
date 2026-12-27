@@ -644,6 +644,124 @@ export const CareersSection: React.FC<CareersSectionProps> = ({
     setNewAppSupportingDocs([]);
   };
 
+  // Normalization helpers for accurate vacancy search & filtering across backend/local formats
+  const normalizeFilterToken = (val?: string) =>
+    String(val || '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, '');
+
+  const extractKeywords = (val?: string) =>
+    String(val || '')
+      .toLowerCase()
+      .split(/[^a-z0-9]+/)
+      .filter((w) => w.length >= 2 && !['and', 'the', 'for', 'with', 'of', 'in', 'to', 'md', 'hr', 'daf'].includes(w));
+
+  const matchesEmploymentType = (jobType?: string, filterKey?: string) => {
+    if (!filterKey || filterKey === 'all') return true;
+    const jobRaw = String(jobType || '').trim().toLowerCase();
+    const jobNorm = normalizeFilterToken(jobType);
+    const keyNorm = normalizeFilterToken(filterKey);
+
+    if (!jobNorm) return false;
+    if (jobNorm === keyNorm || jobNorm.includes(keyNorm) || keyNorm.includes(jobNorm)) return true;
+
+    const matchedOption = employmentTypes.find(
+      (et) => normalizeFilterToken(et.key) === keyNorm || normalizeFilterToken(et.labelEn) === keyNorm
+    );
+    if (matchedOption) {
+      const labelNorm = normalizeFilterToken(matchedOption.labelEn);
+      const rwNorm = normalizeFilterToken(matchedOption.labelRw);
+      const frNorm = normalizeFilterToken(matchedOption.labelFr);
+      if (
+        (labelNorm && (jobNorm === labelNorm || labelNorm.includes(jobNorm) || jobNorm.includes(labelNorm))) ||
+        (rwNorm && (jobNorm === rwNorm || rwNorm.includes(jobNorm) || jobNorm.includes(rwNorm))) ||
+        (frNorm && (jobNorm === frNorm || frNorm.includes(jobNorm) || jobNorm.includes(frNorm)))
+      ) {
+        return true;
+      }
+      const optionWords = extractKeywords(matchedOption.labelEn);
+      if (optionWords.some((w) => jobRaw.includes(w))) return true;
+    }
+
+    // Synonym fallback for standard employment type keys
+    const aliases: Record<string, string[]> = {
+      fulltime: ['full', 'permanent'],
+      parttime: ['part'],
+      contract: ['contract', 'fixed', 'term'],
+      internship: ['intern', 'trainee', 'graduate'],
+      temporary: ['temp', 'seasonal'],
+      consultancy: ['consult', 'advisory', 'freelance'],
+    };
+    const keyAliases = aliases[keyNorm];
+    if (keyAliases && keyAliases.some((a) => jobRaw.includes(a))) return true;
+
+    return false;
+  };
+
+  const matchesDepartment = (job: JobPosting, filterKey?: string) => {
+    if (!filterKey || filterKey === 'all') return true;
+    const combinedJobDept = [job.departmentEn, job.departmentRw, job.departmentFr]
+      .filter(Boolean)
+      .join(' ')
+      .toLowerCase();
+    const targetLow = filterKey.toLowerCase().trim();
+    const deptNorm = normalizeFilterToken(job.departmentEn);
+    const targetNorm = normalizeFilterToken(filterKey);
+
+    if (deptNorm === targetNorm || deptNorm.includes(targetNorm) || targetNorm.includes(deptNorm)) return true;
+    if (combinedJobDept.includes(targetLow)) return true;
+
+    const matchedDeptOpt = departmentOptions.find(
+      (d) => d.key.toLowerCase() === targetLow || normalizeFilterToken(d.key) === targetNorm
+    );
+    const allTargetText = [
+      filterKey,
+      matchedDeptOpt?.labelEn,
+      matchedDeptOpt?.labelRw,
+      matchedDeptOpt?.labelFr,
+    ]
+      .filter(Boolean)
+      .join(' ')
+      .toLowerCase();
+
+    const aliasGroups: Array<[string[], string[]]> = [
+      [['credit', 'loan', 'microfinance'], ['credit', 'loan', 'microfinance']],
+      [['technology', 'it', 'digital', 'system'], ['technology', 'it', 'digital', 'tech', 'system', 'informatique']],
+      [['audit', 'governance', 'compliance', 'supervisory'], ['audit', 'governance', 'compliance', 'supervisory', 'risk']],
+      [['community', 'outreach', 'mobilization'], ['community', 'outreach', 'mobilization']],
+      [['branch', 'branches', 'cashier', 'teller'], ['branch', 'branches', 'cashier', 'teller']],
+      [['finance', 'administration', 'accounting', 'daf'], ['finance', 'accounting', 'accountant', 'daf']],
+      [['human', 'resources', 'hr'], ['human', 'resources', 'hr', 'recruitment']],
+      [['media', 'communications', 'publicity'], ['media', 'communication', 'marketing']],
+      [['executive', 'management', 'md'], ['executive', 'management', 'director']],
+    ];
+
+    const tokenMatches = (text: string, token: string) =>
+      token.length <= 3
+        ? new RegExp(`\\b${token}\\b`, 'i').test(text)
+        : new RegExp(`\\b${token}`, 'i').test(text);
+
+    let matchedAnyGroup = false;
+    for (const [targetTokens, jobTokens] of aliasGroups) {
+      if (targetTokens.some((t) => tokenMatches(allTargetText, t))) {
+        matchedAnyGroup = true;
+        if (jobTokens.some((jt) => tokenMatches(combinedJobDept, jt))) {
+          return true;
+        }
+      }
+    }
+
+    // If the selected department belongs to a known department family and didn't match it, don't leak via generic words like "operations"
+    if (matchedAnyGroup) return false;
+
+    // Fallback for custom departments added via CRUD
+    const genericWords = new Set(['operations', 'operation', 'services', 'service', 'department', 'general', 'district', 'officer', 'unit', 'team', 'section']);
+    const targetKeywords = extractKeywords(allTargetText).filter((w) => w.length >= 4 && !genericWords.has(w));
+    if (targetKeywords.some((w) => combinedJobDept.includes(w))) return true;
+
+    return false;
+  };
+
   // Filtered Vacancies (automatically hides Hidden and Archived/Expired vacancies from public visitors)
   const filteredJobs = jobPostings.filter((job) => {
     const statusInfo = getCareerStatusInfo(job);
@@ -653,30 +771,32 @@ export const CareersSection: React.FC<CareersSectionProps> = ({
     if (isAdmin && adminStatusFilter !== 'all' && statusInfo.effectiveStatus !== adminStatusFilter) {
       return false;
     }
-    if (selectedType !== 'all' && job.employmentType !== selectedType) {
+    if (!matchesEmploymentType(job.employmentType, selectedType)) {
       return false;
     }
-    if (selectedDepartment !== 'all') {
-      const deptEn = job.departmentEn.toLowerCase();
-      const target = selectedDepartment.toLowerCase();
-      if (target === 'credit' && !deptEn.includes('credit')) return false;
-      else if (target === 'technology' && !deptEn.includes('it') && !deptEn.includes('tech')) return false;
-      else if (target === 'audit' && !deptEn.includes('audit')) return false;
-      else if (target === 'community' && !deptEn.includes('outreach') && !deptEn.includes('member')) return false;
-      else if (
-        !['credit', 'technology', 'audit', 'community'].includes(target) &&
-        !deptEn.includes(target) &&
-        !target.includes(deptEn)
-      ) {
-        return false;
-      }
+    if (!matchesDepartment(job, selectedDepartment)) {
+      return false;
     }
     if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase();
-      const matchTitle = job.titleEn.toLowerCase().includes(q) || job.titleRw.toLowerCase().includes(q);
-      const matchDept = job.departmentEn.toLowerCase().includes(q) || job.departmentRw.toLowerCase().includes(q);
-      const matchLoc = job.location.toLowerCase().includes(q);
-      if (!matchTitle && !matchDept && !matchLoc) return false;
+      const q = searchQuery.trim().toLowerCase();
+      const qTerms = q.split(/\s+/).filter(Boolean);
+      const searchable = [
+        job.titleEn,
+        job.titleRw,
+        job.titleFr,
+        job.departmentEn,
+        job.departmentRw,
+        job.departmentFr,
+        job.location,
+        job.employmentType,
+        job.descriptionEn,
+        job.descriptionRw,
+        job.descriptionFr,
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
+      if (!qTerms.every((term) => searchable.includes(term))) return false;
     }
     return true;
   });
