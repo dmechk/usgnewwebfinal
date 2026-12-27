@@ -1,9 +1,112 @@
 'use strict';
 
+const { URLSearchParams } = require('url');
 const nodemailer = require('nodemailer');
 const env = require('../config/env');
 
 let transporter = null;
+let cachedGmailToken = null;
+let cachedGmailTokenExpiry = 0;
+
+function isGmailApiConfigured() {
+  return Boolean(
+    env.GMAIL_CLIENT_ID && env.GMAIL_CLIENT_SECRET && env.GMAIL_REFRESH_TOKEN
+  );
+}
+
+function encodeBase64Url(str) {
+  return Buffer.from(str, 'utf8')
+    .toString('base64')
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
+}
+
+function encodeMimeHeader(value) {
+  const str = String(value || '');
+  if (/^[\x20-\x7E]*$/.test(str)) return str;
+  return `=?UTF-8?B?${Buffer.from(str, 'utf8').toString('base64')}?=`;
+}
+
+async function getGmailAccessToken() {
+  if (cachedGmailToken && Date.now() < cachedGmailTokenExpiry - 60000) {
+    return cachedGmailToken;
+  }
+
+  const body = new URLSearchParams({
+    client_id: String(env.GMAIL_CLIENT_ID).trim(),
+    client_secret: String(env.GMAIL_CLIENT_SECRET).trim(),
+    refresh_token: String(env.GMAIL_REFRESH_TOKEN).trim(),
+    grant_type: 'refresh_token',
+  });
+
+  const res = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: body.toString(),
+  });
+
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.access_token) {
+    throw new Error(
+      `Gmail OAuth2 token error (${res.status}): ${data.error_description || data.error || 'Unknown error'}`
+    );
+  }
+
+  cachedGmailToken = data.access_token;
+  cachedGmailTokenExpiry = Date.now() + (Number(data.expires_in) || 3500) * 1000;
+  return cachedGmailToken;
+}
+
+async function sendViaGmailApi({ from, to, replyTo, subject, text, html }) {
+  const accessToken = await getGmailAccessToken();
+  const boundary = `ubumwe_${Date.now().toString(16)}`;
+  const lines = [
+    `From: ${from}`,
+    `To: ${to}`,
+    ...(replyTo ? [`Reply-To: ${replyTo}`] : []),
+    `Subject: ${encodeMimeHeader(subject)}`,
+    'MIME-Version: 1.0',
+    `Content-Type: multipart/alternative; boundary="${boundary}"`,
+    '',
+    `--${boundary}`,
+    'Content-Type: text/plain; charset="UTF-8"',
+    'Content-Transfer-Encoding: 8bit',
+    '',
+    text || '',
+    '',
+    `--${boundary}`,
+    'Content-Type: text/html; charset="UTF-8"',
+    'Content-Transfer-Encoding: 8bit',
+    '',
+    html || '',
+    '',
+    `--${boundary}--`,
+  ];
+
+  const raw = encodeBase64Url(lines.join('\r\n'));
+
+  const res = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ raw }),
+  });
+
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(
+      `Gmail API send error (${res.status}): ${data?.error?.message || JSON.stringify(data)}`
+    );
+  }
+
+  return {
+    success: true,
+    messageId: data.id || 'gmail-api-id',
+  };
+}
 
 function getTransporter() {
   if (transporter) {
@@ -137,6 +240,12 @@ async function sendMail({ to, subject, html, text }) {
   };
 
   try {
+    // 1. Prefer Gmail API over HTTPS (port 443) — works on Render Free Tier where SMTP ports are blocked
+    if (isGmailApiConfigured() && env.NODE_ENV !== 'test') {
+      return await sendViaGmailApi(mailOptions);
+    }
+
+    // 2. Fallback to SMTP (works locally and on paid hosts) or simulated jsonTransport
     const client = getTransporter();
     const info = await client.sendMail(mailOptions);
 
