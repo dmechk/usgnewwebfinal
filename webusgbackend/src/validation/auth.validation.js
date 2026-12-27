@@ -42,8 +42,28 @@ const changePasswordValidation = [
     .withMessage('New password must be at least 8 characters'),
 ];
 
+const verifyOtpValidation = [
+  body('email')
+    .exists({ values: 'falsy' })
+    .withMessage('Email is required')
+    .isString()
+    .withMessage('Email must be a string')
+    .isEmail()
+    .withMessage('Valid email is required')
+    .isLength({ max: 254 }),
+  body('otp')
+    .exists({ values: 'falsy' })
+    .withMessage('Verification code is required')
+    .isString()
+    .withMessage('Verification code must be a string')
+    .trim()
+    .matches(/^\d{6}$/)
+    .withMessage('Verification code must be 6 digits'),
+];
+
 module.exports = {
   signinValidation,
+  verifyOtpValidation,
   registerValidation,
   changePasswordValidation,
 };

@@ -18,8 +18,8 @@ function getTransporter() {
       auth:
         env.SMTP_USER && env.SMTP_PASS
           ? {
-              user: env.SMTP_USER,
-              pass: env.SMTP_PASS,
+              user: String(env.SMTP_USER).trim(),
+              pass: String(env.SMTP_PASS).replace(/\s+/g, ''),
             }
           : undefined,
       connectionTimeout: 10000,
@@ -405,7 +405,38 @@ async function sendApplicantStatusUpdateEmail({
 }
 
 /**
- * 6. Verify SMTP Transport Connection without sending an email
+ * 6. Staff Login Email OTP Verification Code
+ */
+async function sendLoginOtpEmail({ to, name, otp, expiresInMinutes = 10 }) {
+  const safeName = name ? String(name).trim() : 'Staff Member';
+  const contentHtml = `
+    <p>Dear <strong>${safeName}</strong>,</p>
+    <p>A sign-in attempt was initiated for your <strong>Ubumwe SACCO Gakenke</strong> staff account. Use the one-time verification code below to complete your login:</p>
+
+    <div style="background-color: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 12px; padding: 20px; margin: 24px 0; text-align: center;">
+      <p style="margin: 0 0 8px 0; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1.5px; color: #047857;">One-Time Verification Code (OTP)</p>
+      <div style="font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 32px; font-weight: 900; letter-spacing: 8px; color: #064e3b;">${otp}</div>
+      <p style="margin: 10px 0 0 0; font-size: 12px; color: #065f46;">This code expires in <strong>${expiresInMinutes} minutes</strong>.</p>
+    </div>
+
+    <p style="font-size: 13px; color: #475569;">
+      For your security, never share this code with anyone. If you did not attempt to sign in, please ignore this email and notify IT Administration immediately.
+    </p>
+  `;
+
+  return sendMail({
+    to,
+    subject: `Login Verification Code [${otp}]`,
+    html: createEmailLayout({
+      title: 'Staff Portal Login Verification',
+      subtitle: 'Two-Step Email OTP Authentication',
+      contentHtml,
+    }),
+  });
+}
+
+/**
+ * 7. Verify SMTP Transport Connection without sending an email
  */
 async function verifySmtpConnection() {
   const client = getTransporter();
@@ -419,6 +450,7 @@ module.exports = {
   sendInquiryAcknowledgment,
   sendInquiryReply,
   sendStaffOnboardingEmail,
+  sendLoginOtpEmail,
   verifySmtpConnection,
 };
 

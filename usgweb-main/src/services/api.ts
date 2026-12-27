@@ -185,6 +185,56 @@ export const authApi = {
     return res.data;
   },
 
+  async requestLoginOtp(credentials: { email: string; password: string }) {
+    const res = await request<{
+      success: boolean;
+      message: string;
+      data: {
+        otpRequired: boolean;
+        email: string;
+        maskedEmail: string;
+        expiresInSeconds: number;
+      };
+    }>('/auth/otp/request', {
+      method: 'POST',
+      body: JSON.stringify(credentials),
+    });
+    return res.data;
+  },
+
+  async verifyLoginOtp(payload: { email: string; otp: string }) {
+    const res = await request<{
+      success: boolean;
+      message: string;
+      data: {
+        accessToken: string;
+        tokenType: string;
+        expiresIn: number;
+        user: {
+          id: string;
+          name: string;
+          email: string;
+          role: string;
+          phone?: string;
+          department?: string;
+          profilePhoto?: string;
+          isActive: boolean;
+          passwordChangeRequired?: boolean;
+          permissions: string[];
+          dashboardUrl: string;
+        };
+      };
+    }>('/auth/otp/verify', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+
+    if (res.data?.accessToken) {
+      setAuthToken(res.data.accessToken);
+    }
+    return res.data;
+  },
+
   async getMe() {
     return request<{
       success: boolean;

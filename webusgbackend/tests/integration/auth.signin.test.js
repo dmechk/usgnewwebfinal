@@ -3,6 +3,7 @@ const jwt = require('jsonwebtoken');
 const app = require('../../src/app');
 const User = require('../../src/models/User');
 const env = require('../../src/config/env');
+const emailService = require('../../src/services/email.service');
 
 describe('POST /api/v1/auth/signin', () => {
   async function createUser(overrides = {}) {
@@ -77,6 +78,47 @@ describe('POST /api/v1/auth/signin', () => {
 
     expect(response.status).toBe(400);
     expect(response.body.success).toBe(false);
+  });
+
+  it('issues an email OTP on /otp/request and verifies login on /otp/verify', async () => {
+    await createUser();
+    let capturedOtp = '';
+    const spy = jest.spyOn(emailService, 'sendLoginOtpEmail').mockImplementation(async ({ otp }) => {
+      capturedOtp = otp;
+      return { success: true, messageId: 'mock-otp-id' };
+    });
+
+    try {
+      const reqRes = await request(app).post('/api/v1/auth/otp/request').send({
+        email: 'admin@example.com',
+        password: 'replace-with-a-secure-password',
+      });
+
+      expect(reqRes.status).toBe(200);
+      expect(reqRes.body.success).toBe(true);
+      expect(reqRes.body.data.otpRequired).toBe(true);
+      expect(capturedOtp).toMatch(/^\d{6}$/);
+
+      // Rejects wrong OTP
+      const badRes = await request(app).post('/api/v1/auth/otp/verify').send({
+        email: 'admin@example.com',
+        otp: capturedOtp === '000000' ? '111111' : '000000',
+      });
+      expect(badRes.status).toBe(401);
+      expect(badRes.body.code).toBe('INVALID_OTP');
+
+      // Accepts valid OTP and issues JWT
+      const okRes = await request(app).post('/api/v1/auth/otp/verify').send({
+        email: 'admin@example.com',
+        otp: capturedOtp,
+      });
+      expect(okRes.status).toBe(200);
+      expect(okRes.body.success).toBe(true);
+      expect(okRes.body.data.accessToken).toBeDefined();
+      expect(okRes.body.data.user.email).toBe('admin@example.com');
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it('rate limits repeated sign-in attempts', async () => {

@@ -379,9 +379,84 @@ async function getRolesAndPermissions(req, res) {
   });
 }
 
+async function requestLoginOtp(req, res, next) {
+  try {
+    const data = await authService.requestLoginOtp({
+      email: req.body.email,
+      password: req.body.password,
+    });
+
+    await logAudit({
+      action: 'AUTH_OTP_REQUESTED',
+      resourceType: 'User',
+      details: { email: data.email },
+      req,
+    });
+
+    return res.status(StatusCodes.OK).json({
+      success: true,
+      message: `A 6-digit verification code has been sent to ${data.maskedEmail}.`,
+      data,
+    });
+  } catch (err) {
+    await logAudit({
+      action: 'AUTH_OTP_REQUEST_FAILURE',
+      resourceType: 'User',
+      details: { email: req.body ? req.body.email : undefined, reason: err.message },
+      outcome: 'FAILURE',
+      req,
+    });
+    return next(err);
+  }
+}
+
+async function verifyLoginOtp(req, res, next) {
+  try {
+    const data = await authService.verifyLoginOtp({
+      email: req.body.email,
+      otp: req.body.otp,
+    });
+
+    const userWithRbac = {
+      ...data.user,
+      permissions: getPermissionsForRole(data.user.role),
+      dashboardUrl: getDashboardForRole(data.user.role),
+    };
+
+    await logAudit({
+      actor: data.user,
+      action: 'AUTH_LOGIN_SUCCESS',
+      resourceType: 'User',
+      resourceId: data.user.id,
+      details: { method: 'EMAIL_OTP' },
+      req,
+    });
+
+    return res.status(StatusCodes.OK).json({
+      success: true,
+      message: 'Sign-in successful',
+      data: {
+        ...data,
+        user: userWithRbac,
+      },
+    });
+  } catch (err) {
+    await logAudit({
+      action: 'AUTH_OTP_VERIFY_FAILURE',
+      resourceType: 'User',
+      details: { email: req.body ? req.body.email : undefined, reason: err.message },
+      outcome: 'FAILURE',
+      req,
+    });
+    return next(err);
+  }
+}
+
 module.exports = {
   signin,
   login: signin,
+  requestLoginOtp,
+  verifyLoginOtp,
   register,
   me,
   changePassword,

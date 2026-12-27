@@ -106,6 +106,21 @@ const userSchema = new mongoose.Schema(
         default: null,
       },
     },
+    loginOtpHash: {
+      type: String,
+      default: null,
+      select: false,
+    },
+    loginOtpExpiresAt: {
+      type: Date,
+      default: null,
+      select: false,
+    },
+    loginOtpAttempts: {
+      type: Number,
+      default: 0,
+      select: false,
+    },
   },
   { timestamps: true }
 );
@@ -152,6 +167,9 @@ userSchema.set('toJSON', {
     delete ret.__v;
     delete ret.password;
     delete ret.passwordChangedAt;
+    delete ret.loginOtpHash;
+    delete ret.loginOtpExpiresAt;
+    delete ret.loginOtpAttempts;
     return ret;
   },
 });

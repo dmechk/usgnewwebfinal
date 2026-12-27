@@ -10,6 +10,8 @@ const AppError = require('../utils/appError');
 const { authSigninLimiter } = require('../middleware/rateLimiter');
 const {
   signin,
+  requestLoginOtp,
+  verifyLoginOtp,
   register,
   me,
   changePassword,
@@ -20,6 +22,7 @@ const {
 } = require('../controllers/auth.controller');
 const {
   signinValidation,
+  verifyOtpValidation,
   registerValidation,
   changePasswordValidation,
 } = require('../validation/auth.validation');
@@ -63,6 +66,8 @@ const router = express.Router();
 router.get('/roles', getRolesAndPermissions);
 router.post('/signin', authSigninLimiter, signinValidation, validate, signin);
 router.post('/login', authSigninLimiter, signinValidation, validate, signin);
+router.post('/otp/request', authSigninLimiter, signinValidation, validate, requestLoginOtp);
+router.post('/otp/verify', authSigninLimiter, verifyOtpValidation, validate, verifyLoginOtp);
 
 router.get('/me', authenticate, me);
 router.put('/profile', authenticate, updateProfile);

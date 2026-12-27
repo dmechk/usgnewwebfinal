@@ -56,6 +56,12 @@ export const ManagerLoginModal: React.FC<ManagerLoginModalProps> = ({
   const [changeSuccessMessage, setChangeSuccessMessage] = useState<string | null>(null);
   const [isForgotPasswordStep, setIsForgotPasswordStep] = useState(false);
 
+  // Two-Step Email OTP Verification state
+  const [isOtpStep, setIsOtpStep] = useState(false);
+  const [otpCode, setOtpCode] = useState('');
+  const [otpMaskedEmail, setOtpMaskedEmail] = useState('');
+  const [otpNotice, setOtpNotice] = useState<string | null>(null);
+
   if (!isOpen) return null;
 
   const handleClose = () => {
@@ -65,9 +71,52 @@ export const ManagerLoginModal: React.FC<ManagerLoginModalProps> = ({
     }
     setIsPasswordChangeStep(false);
     setIsForgotPasswordStep(false);
+    setIsOtpStep(false);
+    setOtpCode('');
+    setOtpMaskedEmail('');
+    setOtpNotice(null);
     setPendingUser(null);
     setChangeSuccessMessage(null);
     setError('');
+    onClose();
+  };
+
+  const completeAuthenticatedSignIn = (user: any) => {
+    // Enforce mandatory password change if required by database
+    if (user.passwordChangeRequired) {
+      setPendingUser(user);
+      setChangeEmail(user.email);
+      setCurrentPasswordInput(password.trim());
+      setNewPasswordInput('');
+      setConfirmPasswordInput('');
+      setError('');
+      setIsOtpStep(false);
+      setIsPasswordChangeStep(true);
+      setLoading(false);
+      return; // Strictly stop here: no sign in without confirming new password!
+    }
+
+    try {
+      localStorage.setItem('ubumwe_manager_session', 'true');
+      localStorage.setItem('ubumwe_manager_name', user.name);
+      localStorage.setItem('ubumwe_user_role', user.role);
+      localStorage.setItem('ubumwe_auth_user', JSON.stringify(user));
+    } catch {}
+
+    onLoginSuccess({
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      role: user.role,
+      phone: user.phone,
+      department: user.department,
+      profilePhoto: user.profilePhoto,
+      permissions: user.permissions,
+      dashboardUrl: user.dashboardUrl,
+    });
+    setIsOtpStep(false);
+    setOtpCode('');
+    setLoading(false);
     onClose();
   };
 
@@ -77,55 +126,27 @@ export const ManagerLoginModal: React.FC<ManagerLoginModalProps> = ({
     const cleanPassword = password.trim();
 
     setError('');
+    setOtpNotice(null);
     setLoading(true);
 
-    // 1. Authenticate against Backend API first
+    // Step 1: Verify email + password and send 6-digit OTP via Email
     try {
-      const data = await authApi.login({
+      const otpRes = await authApi.requestLoginOtp({
         email: cleanEmail,
         password: cleanPassword,
       });
 
-      if (data?.user) {
-        // Enforce mandatory password change if required by database
-        if (data.user.passwordChangeRequired) {
-          setPendingUser(data.user);
-          setChangeEmail(data.user.email);
-          setCurrentPasswordInput(cleanPassword);
-          setNewPasswordInput('');
-          setConfirmPasswordInput('');
-          setError('');
-          setIsPasswordChangeStep(true);
-          setLoading(false);
-          return; // Strictly stop here: no sign in without confirming new password!
-        }
-
-        try {
-          localStorage.setItem('ubumwe_manager_session', 'true');
-          localStorage.setItem('ubumwe_manager_name', data.user.name);
-          localStorage.setItem('ubumwe_user_role', data.user.role);
-          localStorage.setItem('ubumwe_auth_user', JSON.stringify(data.user));
-        } catch {}
-
-        onLoginSuccess({
-          id: data.user.id,
-          name: data.user.name,
-          email: data.user.email,
-          role: data.user.role,
-          phone: data.user.phone,
-          department: data.user.department,
-          profilePhoto: data.user.profilePhoto,
-          permissions: data.user.permissions,
-          dashboardUrl: data.user.dashboardUrl,
-        });
+      if (otpRes?.otpRequired) {
+        setOtpMaskedEmail(otpRes.maskedEmail || cleanEmail);
+        setOtpCode('');
+        setOtpNotice(`A 6-digit verification code has been sent to ${otpRes.maskedEmail || cleanEmail}.`);
+        setIsOtpStep(true);
         setLoading(false);
-        onClose();
         return;
       }
     } catch (apiErr: any) {
       console.warn('Backend authentication response:', apiErr.message);
 
-      // Reject invalid credentials or unreachable backend without client-side credential bypass
       if (apiErr.status === 401 || apiErr.status === 403) {
         setError(apiErr.message || 'Invalid email or password.');
       } else {
@@ -134,6 +155,61 @@ export const ManagerLoginModal: React.FC<ManagerLoginModalProps> = ({
             'Authentication service is currently unreachable. Please ensure the Ubumwe SACCO backend server is running and try again.'
         );
       }
+      setLoading(false);
+    }
+  };
+
+  const handleOtpVerifySubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanEmail = email.trim().toLowerCase();
+    const cleanOtp = otpCode.replace(/\s+/g, '').trim();
+
+    if (!/^\d{6}$/.test(cleanOtp)) {
+      setError('Please enter the 6-digit verification code sent to your email.');
+      return;
+    }
+
+    setError('');
+    setOtpNotice(null);
+    setLoading(true);
+
+    try {
+      const data = await authApi.verifyLoginOtp({
+        email: cleanEmail,
+        otp: cleanOtp,
+      });
+
+      if (data?.user) {
+        completeAuthenticatedSignIn(data.user);
+        return;
+      }
+      setError('Unable to verify login code. Please try again.');
+      setLoading(false);
+    } catch (apiErr: any) {
+      setError(apiErr?.message || 'Invalid or expired verification code.');
+      setLoading(false);
+    }
+  };
+
+  const handleResendOtp = async () => {
+    const cleanEmail = email.trim().toLowerCase();
+    const cleanPassword = password.trim();
+    if (!cleanEmail || !cleanPassword) return;
+
+    setError('');
+    setOtpNotice(null);
+    setLoading(true);
+    try {
+      const otpRes = await authApi.requestLoginOtp({
+        email: cleanEmail,
+        password: cleanPassword,
+      });
+      setOtpMaskedEmail(otpRes?.maskedEmail || cleanEmail);
+      setOtpCode('');
+      setOtpNotice(`A new 6-digit verification code has been sent to ${otpRes?.maskedEmail || cleanEmail}.`);
+    } catch (apiErr: any) {
+      setError(apiErr?.message || 'Failed to resend verification code.');
+    } finally {
       setLoading(false);
     }
   };
@@ -481,6 +557,98 @@ export const ManagerLoginModal: React.FC<ManagerLoginModalProps> = ({
                 >
                   Cancel &amp; Return to Sign In
                 </button>
+              </div>
+            </form>
+          </div>
+        ) : isOtpStep ? (
+          /* ========================================================================= */
+          /* VIEW 1.5: EMAIL OTP VERIFICATION                                         */
+          /* ========================================================================= */
+          <div>
+            <div className="text-center pt-1 pb-3">
+              <div className="inline-flex items-center justify-center w-11 h-11 rounded-2xl bg-emerald-100 text-emerald-800 mb-2 shadow-xs border border-emerald-200">
+                <Mail className="w-6 h-6 text-emerald-700" />
+              </div>
+              <div className="inline-block px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold tracking-wide uppercase mb-1">
+                Email OTP Verification
+              </div>
+              <h3 className="text-lg font-extrabold text-slate-900 tracking-tight leading-tight">
+                Enter Verification Code
+              </h3>
+              <p className="text-[11px] text-slate-500 mt-1 max-w-sm mx-auto">
+                We sent a 6-digit one-time passcode to{' '}
+                <strong className="text-slate-800">{otpMaskedEmail || email}</strong>.
+              </p>
+            </div>
+
+            {otpNotice && (
+              <div className="mb-3 p-2.5 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-800 flex items-start gap-2">
+                <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600 mt-0.5" />
+                <span>{otpNotice}</span>
+              </div>
+            )}
+
+            {error && (
+              <div className="mb-3 p-2.5 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700 flex items-start gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0 text-red-600 mt-0.5" />
+                <span>{error}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleOtpVerifySubmit} className="space-y-3">
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
+                  6-Digit Email OTP
+                </label>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={6}
+                  required
+                  value={otpCode}
+                  onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                  className="w-full px-3 py-2.5 bg-slate-50 border border-slate-300 rounded-lg text-center text-lg font-black tracking-[0.5em] text-slate-900 focus:ring-2 focus:ring-emerald-500 focus:outline-none font-mono"
+                  placeholder="000000"
+                />
+                <p className="text-[10px] text-slate-400 mt-1 text-center">
+                  Valid for 10 minutes. Check Spam/Junk if not in Inbox.
+                </p>
+              </div>
+
+              <div className="pt-1 space-y-2">
+                <button
+                  type="submit"
+                  disabled={loading || otpCode.length !== 6}
+                  className="w-full py-2.5 bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 text-white rounded-xl text-xs font-bold shadow-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <ShieldCheck className="w-4 h-4" />
+                  <span>{loading ? 'Verifying Code...' : 'Verify & Sign In'}</span>
+                </button>
+
+                <div className="flex items-center justify-between pt-1">
+                  <button
+                    type="button"
+                    disabled={loading}
+                    onClick={handleResendOtp}
+                    className="text-xs font-semibold text-emerald-700 hover:underline cursor-pointer disabled:opacity-50"
+                  >
+                    Resend Code
+                  </button>
+                  <button
+                    type="button"
+                    disabled={loading}
+                    onClick={() => {
+                      setIsOtpStep(false);
+                      setOtpCode('');
+                      setOtpNotice(null);
+                      setError('');
+                    }}
+                    className="text-xs font-medium text-slate-500 hover:text-slate-800 cursor-pointer"
+                  >
+                    Back to Sign In
+                  </button>
+                </div>
               </div>
             </form>
           </div>
