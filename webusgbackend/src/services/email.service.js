@@ -15,6 +15,7 @@ function getTransporter() {
       host: env.SMTP_HOST,
       port: env.SMTP_PORT,
       secure: env.SMTP_SECURE,
+      family: 4, // Prefer IPv4 to avoid ENETUNREACH on cloud hosts without IPv6 egress
       auth:
         env.SMTP_USER && env.SMTP_PASS
           ? {
@@ -22,9 +23,9 @@ function getTransporter() {
               pass: String(env.SMTP_PASS).replace(/\s+/g, ''),
             }
           : undefined,
-      connectionTimeout: 10000,
-      greetingTimeout: 5000,
-      socketTimeout: 10000,
+      connectionTimeout: 15000,
+      greetingTimeout: 10000,
+      socketTimeout: 15000,
     });
   } else {
     // When SMTP credentials are not configured, use json/stream transporter for safe non-crashing simulation
