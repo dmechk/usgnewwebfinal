@@ -7,6 +7,7 @@ const multer = require('multer');
 const AppError = require('../utils/appError');
 const { StatusCodes } = require('http-status-codes');
 const { uploadLimiter } = require('../middleware/rateLimiter');
+const authenticate = require('../middleware/auth');
 const { optionalAuthenticate } = require('../middleware/auth');
 const { blockReadOnlyRoles } = require('../middleware/permission');
 
@@ -28,22 +29,35 @@ const storage = multer.diskStorage({
   },
 });
 
-const fileFilter = (req, file, cb) => {
-  const allowedMimes = [
-    'image/jpeg',
-    'image/png',
-    'image/webp',
-    'image/gif',
-    'application/pdf',
-    'application/msword',
-    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-    'text/plain',
-  ];
+const ALLOWED_DOCUMENT_MIMES = new Set([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/gif',
+  'application/pdf',
+  'application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'text/plain',
+]);
 
-  if (allowedMimes.includes(file.mimetype) || file.mimetype.startsWith('image/')) {
+const ALLOWED_DOCUMENT_EXTS = new Set([
+  '.jpg',
+  '.jpeg',
+  '.png',
+  '.webp',
+  '.gif',
+  '.pdf',
+  '.doc',
+  '.docx',
+  '.txt',
+]);
+
+const fileFilter = (req, file, cb) => {
+  const ext = path.extname(file.originalname || '').toLowerCase();
+  if (ALLOWED_DOCUMENT_MIMES.has(file.mimetype) && ALLOWED_DOCUMENT_EXTS.has(ext)) {
     cb(null, true);
   } else {
-    cb(new AppError('Unsupported file type. Please upload an image, PDF, or Word document.', StatusCodes.BAD_REQUEST));
+    cb(new AppError('Unsupported file type. Please upload a JPG, PNG, WEBP, GIF image, PDF, TXT, or Word document.', StatusCodes.BAD_REQUEST));
   }
 };
 
@@ -110,15 +124,35 @@ router.post('/multiple', uploadLimiter, optionalAuthenticate, blockReadOnlyRoles
   }
 });
 
-// Dedicated video upload endpoint with 1GB limit and any video format
+// Dedicated video upload endpoint (authenticated staff only, strict MIME/ext allowlist, 250MB limit)
+const ALLOWED_VIDEO_MIMES = new Set([
+  'video/mp4',
+  'video/webm',
+  'video/quicktime',
+  'video/x-msvideo',
+  'video/x-matroska',
+]);
+
+const ALLOWED_VIDEO_EXTS = new Set(['.mp4', '.webm', '.mov', '.avi', '.mkv']);
+
+const videoFileFilter = (req, file, cb) => {
+  const ext = path.extname(file.originalname || '').toLowerCase();
+  if (ALLOWED_VIDEO_MIMES.has(file.mimetype) && ALLOWED_VIDEO_EXTS.has(ext)) {
+    cb(null, true);
+  } else {
+    cb(new AppError('Unsupported video type. Please upload an MP4, WEBM, MOV, AVI, or MKV video.', StatusCodes.BAD_REQUEST));
+  }
+};
+
 const videoUpload = multer({
   storage,
+  fileFilter: videoFileFilter,
   limits: {
-    fileSize: 1024 * 1024 * 1024, // 1GB limit for videos
+    fileSize: 250 * 1024 * 1024, // 250MB limit for videos
   },
 });
 
-router.post('/video', uploadLimiter, optionalAuthenticate, blockReadOnlyRoles, videoUpload.single('file'), (req, res, next) => {
+router.post('/video', uploadLimiter, authenticate, blockReadOnlyRoles, videoUpload.single('file'), (req, res, next) => {
   try {
     if (!req.file) {
       throw new AppError('No video file provided', StatusCodes.BAD_REQUEST);

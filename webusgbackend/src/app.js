@@ -66,12 +66,12 @@ app.use(
       if (/^https?:\/\/(192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+|172\.(1[6-9]|2\d|3[0-1])\.\d+\.\d+)(:\d+)?$/.test(origin)) {
         return callback(null, true);
       }
-      // Allow Netlify deployment domains (*.netlify.app)
-      if (/^https?:\/\/([a-zA-Z0-9-]+\.)*netlify\.app$/.test(origin)) {
-        return callback(null, true);
-      }
-      // Allow Render deployment domains (*.onrender.com)
-      if (/^https?:\/\/([a-zA-Z0-9-]+\.)*onrender\.com$/.test(origin)) {
+      // Allow explicit production deployment domains
+      const allowedDeployOrigins = new Set([
+        'https://usgweb.netlify.app',
+        'https://usgnewwebfinal.onrender.com',
+      ]);
+      if (allowedDeployOrigins.has(origin)) {
         return callback(null, true);
       }
       // Allow empty CORS_ORIGINS in development mode
@@ -109,18 +109,20 @@ app.use(express.json({ limit: env.JSON_BODY_LIMIT }));
 app.use(express.urlencoded({ extended: true, limit: env.JSON_BODY_LIMIT }));
 app.use('/uploads', express.static(uploadsDir, { maxAge: '7d', etag: true }));
 
-app.use(
-  '/api/docs',
-  helmet({ contentSecurityPolicy: false }),
-  swaggerUi.serve,
-  swaggerUi.setup(openapi, {
-    customSiteTitle: 'WebUSG API Docs',
-  })
-);
+if (!env.isProduction) {
+  app.use(
+    '/api/docs',
+    helmet({ contentSecurityPolicy: false }),
+    swaggerUi.serve,
+    swaggerUi.setup(openapi, {
+      customSiteTitle: 'WebUSG API Docs',
+    })
+  );
 
-app.get('/api/docs.json', (req, res) => {
-  res.json(openapi);
-});
+  app.get('/api/docs.json', (req, res) => {
+    res.json(openapi);
+  });
+}
 
 // Health endpoints (must come before static/catch-all)
 app.get('/health', (req, res) => {

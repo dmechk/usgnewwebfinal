@@ -178,12 +178,22 @@ export function exportApplicantsToPDF(
     return acc;
   }, {} as Record<string, number>);
 
+  const esc = (value: unknown): string =>
+    String(value ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+
+  const safeTitle = esc(title);
+
   const html = `
 <!DOCTYPE html>
 <html>
 <head>
   <meta charset="utf-8">
-  <title>${SACCO_INFO.name} - ${title}</title>
+  <title>${esc(SACCO_INFO.name)} - ${safeTitle}</title>
   <style>
     @page {
       size: A4 landscape;
@@ -319,9 +329,9 @@ export function exportApplicantsToPDF(
 
   <div class="header-bar">
     <div>
-      <div class="sacco-title">${SACCO_INFO.name}</div>
-      <div class="sacco-sub">${title} · Official Deliberation &amp; Recruitment Roster</div>
-      <div class="sacco-sub">${SACCO_INFO.headquarters} · Phone: ${SACCO_INFO.phone} · Email: ${SACCO_INFO.email}</div>
+      <div class="sacco-title">${esc(SACCO_INFO.name)}</div>
+      <div class="sacco-sub">${safeTitle} · Official Deliberation &amp; Recruitment Roster</div>
+      <div class="sacco-sub">${esc(SACCO_INFO.headquarters)} · Phone: ${esc(SACCO_INFO.phone)} · Email: ${esc(SACCO_INFO.email)}</div>
     </div>
     <div class="report-meta">
       <div><strong>Date Generated:</strong> ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}</div>
@@ -357,32 +367,32 @@ export function exportApplicantsToPDF(
         <tr>
           <td align="center">${idx + 1}</td>
           <td>
-            <strong>${app.fullName}</strong><br/>
-            <span style="font-family: monospace; font-size: 9px; color: #047857; font-weight: bold;">Ref: ${app.referenceNumber || app.id}</span><br/>
-            <span style="font-family: monospace; font-size: 9.5px; color: #475569;">ID: ${app.nationalId}</span>
+            <strong>${esc(app.fullName)}</strong><br/>
+            <span style="font-family: monospace; font-size: 9px; color: #047857; font-weight: bold;">Ref: ${esc(app.referenceNumber || app.id)}</span><br/>
+            <span style="font-family: monospace; font-size: 9.5px; color: #475569;">ID: ${esc(app.nationalId)}</span>
             ${app.verified ? '<br/><span style="color:#059669; font-size: 9px; font-weight: bold;">✓ Verified NID</span>' : ''}
           </td>
           <td>
-            <strong>${app.jobTitle}</strong>
+            <strong>${esc(app.jobTitle)}</strong>
           </td>
           <td>
-            ${app.phone}<br/>
-            <span style="font-size: 9.5px; color: #64748b;">${app.email}</span><br/>
-            <span style="font-size: 9px; color: #065f46; font-weight: bold;">Sector: ${app.residenceSector || 'Gakenke'}</span>
+            ${esc(app.phone)}<br/>
+            <span style="font-size: 9.5px; color: #64748b;">${esc(app.email)}</span><br/>
+            <span style="font-size: 9px; color: #065f46; font-weight: bold;">Sector: ${esc(app.residenceSector || 'Gakenke')}</span>
           </td>
           <td>
-            ${app.educationLevel || 'N/A'}<br/>
-            <span style="font-size: 9.5px; color: #475569;">Exp: <strong>${app.yearsExperience ?? 0} yrs</strong></span>
+            ${esc(app.educationLevel || 'N/A')}<br/>
+            <span style="font-size: 9.5px; color: #475569;">Exp: <strong>${esc(app.yearsExperience ?? 0)} yrs</strong></span>
           </td>
           <td align="center">
             ${getStatusBadgeHtml(app.status)}
           </td>
           <td align="center" style="font-size: 9.5px; color: #64748b;">
-            ${app.appliedDate}
+            ${esc(app.appliedDate)}
           </td>
           <td>
-            ${app.comment || app.notes ? `<div style="font-style: italic; color: #334155;">&ldquo;${app.comment || app.notes}&rdquo;</div>` : '<span style="color:#94a3b8;">No remarks recorded</span>'}
-            ${app.coverLetter ? `<div style="margin-top: 4px; font-size: 9px; color: #64748b;"><strong>Note:</strong> ${app.coverLetter.substring(0, 140)}${app.coverLetter.length > 140 ? '...' : ''}</div>` : ''}
+            ${app.comment || app.notes ? `<div style="font-style: italic; color: #334155;">&ldquo;${esc(app.comment || app.notes)}&rdquo;</div>` : '<span style="color:#94a3b8;">No remarks recorded</span>'}
+            ${app.coverLetter ? `<div style="margin-top: 4px; font-size: 9px; color: #64748b;"><strong>Note:</strong> ${esc(app.coverLetter.substring(0, 140))}${app.coverLetter.length > 140 ? '...' : ''}</div>` : ''}
           </td>
         </tr>
       `).join('')}

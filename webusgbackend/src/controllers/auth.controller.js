@@ -5,12 +5,21 @@ const AppError = require('../utils/appError');
 const { normalizeEmail } = require('../utils/email');
 const { toPublicUser } = require('../utils/userSerializer');
 const authService = require('../services/auth.service');
+const env = require('../config/env');
 const { getPermissionsForRole, getDashboardForRole, ROLE_LIST, ROLE_PERMISSIONS, ROLES } = require('../config/roles');
 const { logAudit } = require('../services/audit.service');
 const { signAccessToken } = require('../utils/jwt');
 
 async function signin(req, res, next) {
   try {
+    if (env.isProduction) {
+      throw new AppError(
+        'Two-step email OTP verification is required to sign in.',
+        StatusCodes.FORBIDDEN,
+        { code: 'OTP_REQUIRED' }
+      );
+    }
+
     const data = await authService.signin({
       email: req.body.email,
       password: req.body.password,

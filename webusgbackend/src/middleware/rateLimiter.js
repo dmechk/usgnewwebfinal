@@ -26,10 +26,6 @@ const generalApiLimiter = rateLimit({
   max: 200,
   standardHeaders: true,
   legacyHeaders: false,
-  skip: (req) => {
-    // Skip rate-limiting for authenticated staff (trust JWT-bearing requests)
-    return Boolean(req.headers.authorization && req.headers.authorization.startsWith('Bearer '));
-  },
   handler: (req, res) => {
     res.status(StatusCodes.TOO_MANY_REQUESTS).json({
       success: false,
