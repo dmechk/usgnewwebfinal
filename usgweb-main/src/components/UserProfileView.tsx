@@ -10,8 +10,11 @@ import {
   User as UserIcon,
   Building2,
   Upload,
+  KeyRound,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
-import { authApi, getUploadUrl } from '../services/api';
+import { authApi, getUploadUrl, setAuthToken } from '../services/api';
 import { getRoleMeta } from '../utils/rbac';
 
 interface UserProfileViewProps {
@@ -35,6 +38,16 @@ export const UserProfileView: React.FC<UserProfileViewProps> = ({ user, onUserUp
   const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Logged-in Change Password state
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [showCurrentPwd, setShowCurrentPwd] = useState(false);
+  const [showNewPwd, setShowNewPwd] = useState(false);
+  const [showConfirmPwd, setShowConfirmPwd] = useState(false);
+  const [isChangingPassword, setIsChangingPassword] = useState(false);
+  const [passwordFeedback, setPasswordFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
   const roleMeta = getRoleMeta(user.role);
   const initials =
@@ -116,6 +129,69 @@ export const UserProfileView: React.FC<UserProfileViewProps> = ({ user, onUserUp
       });
     } finally {
       setIsSaving(false);
+    }
+  };
+
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPasswordFeedback(null);
+
+    const cleanCurrent = currentPassword.trim();
+    const cleanNew = newPassword.trim();
+    const cleanConfirm = confirmPassword.trim();
+
+    if (!cleanCurrent) {
+      setPasswordFeedback({ type: 'error', message: 'Please enter your current password.' });
+      return;
+    }
+
+    const passwordPattern = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[!@#$%^&*()_+\-={}|\[\]:";'<>?,.\/]).{8,}$/;
+    if (!passwordPattern.test(cleanNew)) {
+      setPasswordFeedback({
+        type: 'error',
+        message: 'New password must be at least 8 characters and include uppercase, lowercase, number, and special character.',
+      });
+      return;
+    }
+
+    if (cleanNew !== cleanConfirm) {
+      setPasswordFeedback({ type: 'error', message: 'New password and confirmation do not match.' });
+      return;
+    }
+
+    if (cleanNew === cleanCurrent) {
+      setPasswordFeedback({ type: 'error', message: 'New password must be different from your current password.' });
+      return;
+    }
+
+    setIsChangingPassword(true);
+    try {
+      const res = await authApi.changePassword({
+        currentPassword: cleanCurrent,
+        newPassword: cleanNew,
+      });
+
+      if (res?.accessToken) {
+        setAuthToken(res.accessToken);
+      }
+
+      const updatedUser = res?.data?.user || { ...user, passwordChangeRequired: false };
+      onUserUpdated(updatedUser);
+
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      setPasswordFeedback({
+        type: 'success',
+        message: 'Your password has been updated successfully.',
+      });
+    } catch (err: any) {
+      setPasswordFeedback({
+        type: 'error',
+        message: err?.message || 'Unable to change password. Please verify your current password.',
+      });
+    } finally {
+      setIsChangingPassword(false);
     }
   };
 
@@ -285,6 +361,129 @@ export const UserProfileView: React.FC<UserProfileViewProps> = ({ user, onUserUp
             >
               {isSaving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
               <span>{isSaving ? 'Saving...' : 'Save Profile Changes'}</span>
+            </button>
+          </div>
+        </form>
+      </div>
+
+      {/* Security & Change Password Card (available to any logged-in user) */}
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-6 space-y-5">
+        <div className="flex items-center gap-3 border-b border-slate-100 pb-4">
+          <div className="w-9 h-9 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-700 shrink-0">
+            <KeyRound className="w-4 h-4" />
+          </div>
+          <div>
+            <h3 className="text-sm font-bold text-slate-900">Change / Reset Password</h3>
+            <p className="text-xs text-slate-500">
+              Update your account password anytime. Use at least 8 characters with uppercase, lowercase, number, and symbol.
+            </p>
+          </div>
+        </div>
+
+        {passwordFeedback && (
+          <div
+            className={`p-3.5 rounded-xl border text-xs font-medium flex items-center gap-2.5 ${
+              passwordFeedback.type === 'success'
+                ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                : 'bg-rose-50 border-rose-200 text-rose-800'
+            }`}
+          >
+            {passwordFeedback.type === 'success' ? (
+              <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
+            ) : (
+              <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
+            )}
+            <span>{passwordFeedback.message}</span>
+          </div>
+        )}
+
+        <form onSubmit={handleChangePassword} className="space-y-4">
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-1.5">
+              Current Password
+            </label>
+            <div className="relative">
+              <KeyRound className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type={showCurrentPwd ? 'text' : 'password'}
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+                required
+                autoComplete="current-password"
+                placeholder="Enter your current password"
+                className="w-full pl-9 pr-10 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              />
+              <button
+                type="button"
+                onClick={() => setShowCurrentPwd((v) => !v)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                aria-label="Toggle current password visibility"
+              >
+                {showCurrentPwd ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                New Password
+              </label>
+              <div className="relative">
+                <input
+                  type={showNewPwd ? 'text' : 'password'}
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  required
+                  autoComplete="new-password"
+                  placeholder="Create a strong new password"
+                  className="w-full pl-3 pr-10 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowNewPwd((v) => !v)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                  aria-label="Toggle new password visibility"
+                >
+                  {showNewPwd ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                Confirm New Password
+              </label>
+              <div className="relative">
+                <input
+                  type={showConfirmPwd ? 'text' : 'password'}
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  required
+                  autoComplete="new-password"
+                  placeholder="Repeat your new password"
+                  className="w-full pl-3 pr-10 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowConfirmPwd((v) => !v)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+                  aria-label="Toggle confirm password visibility"
+                >
+                  {showConfirmPwd ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div className="pt-2 flex justify-end">
+            <button
+              type="submit"
+              disabled={isChangingPassword}
+              className="px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition-colors cursor-pointer disabled:opacity-60 flex items-center gap-2"
+            >
+              {isChangingPassword && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+              <span>{isChangingPassword ? 'Updating Password...' : 'Update Password'}</span>
             </button>
           </div>
         </form>

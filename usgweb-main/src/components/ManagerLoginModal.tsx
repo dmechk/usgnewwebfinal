@@ -240,15 +240,6 @@ export const ManagerLoginModal: React.FC<ManagerLoginModalProps> = ({
     setLoading(true);
 
     try {
-      // If user came via direct button without prior login call, authenticate first
-      if (!pendingUser) {
-        const loginRes = await authApi.login({
-          email: changeEmail.trim().toLowerCase(),
-          password: cleanCurrent,
-        });
-        setPendingUser(loginRes.user);
-      }
-
       const res = await authApi.changePassword({
         currentPassword: cleanCurrent,
         newPassword: cleanNew,
@@ -294,16 +285,6 @@ export const ManagerLoginModal: React.FC<ManagerLoginModalProps> = ({
       );
       setLoading(false);
     }
-  };
-
-  const openDirectPasswordChange = () => {
-    setError('');
-    setChangeSuccessMessage(null);
-    setChangeEmail(email.trim().toLowerCase());
-    setCurrentPasswordInput(password.trim());
-    setNewPasswordInput('');
-    setConfirmPasswordInput('');
-    setIsPasswordChangeStep(true);
   };
 
   return (
@@ -357,23 +338,11 @@ export const ManagerLoginModal: React.FC<ManagerLoginModalProps> = ({
               </div>
             </div>
 
-            <div className="pt-2 space-y-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setIsForgotPasswordStep(false);
-                  openDirectPasswordChange();
-                }}
-                className="w-full py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
-              >
-                <KeyRound className="w-3.5 h-3.5" />
-                <span>I Have a Temporary Password &mdash; Change It Now</span>
-              </button>
-
+            <div className="pt-2">
               <button
                 type="button"
                 onClick={() => setIsForgotPasswordStep(false)}
-                className="w-full py-1.5 text-center text-xs text-slate-500 hover:text-slate-800 cursor-pointer font-medium"
+                className="w-full py-2 text-center text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl cursor-pointer font-bold transition-colors"
               >
                 Return to SIGN IN
               </button>
@@ -738,7 +707,7 @@ export const ManagerLoginModal: React.FC<ManagerLoginModalProps> = ({
                 </button>
 
                 {/* Forgot password button */}
-                <div className="pt-2 border-t border-slate-100 space-y-2">
+                <div className="pt-2 border-t border-slate-100">
                   <button
                     type="button"
                     onClick={() => setIsForgotPasswordStep(true)}
@@ -748,16 +717,6 @@ export const ManagerLoginModal: React.FC<ManagerLoginModalProps> = ({
                     <span>FORGOT PASSWORD? (Recover Account)</span>
                     <ArrowRight className="w-3.5 h-3.5 text-red-600" />
                   </button>
-                  <p className="text-[11px] text-slate-500 text-center">
-                    Have a temporary/default password?{' '}
-                    <button
-                      type="button"
-                      onClick={openDirectPasswordChange}
-                      className="text-emerald-700 hover:underline font-bold cursor-pointer"
-                    >
-                      Change Default Password
-                    </button>
-                  </p>
                 </div>
               </div>
             </form>
