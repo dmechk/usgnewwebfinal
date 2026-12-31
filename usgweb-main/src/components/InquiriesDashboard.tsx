@@ -84,16 +84,16 @@ export const InquiriesDashboard: React.FC<InquiriesDashboardProps> = ({
   // RBAC & User Permission Evaluation
   const currentUser = loggedInUser || (() => {
     try {
-      const stored = localStorage.getItem('ubumwe_auth_user');
+      const stored = sessionStorage.getItem('ubumwe_auth_user');
       return stored ? JSON.parse(stored) : null;
     } catch {
       return null;
     }
   })();
 
-  const userRole = (currentUser?.role || localStorage.getItem('ubumwe_user_role') || 'ADMIN_IT').toUpperCase();
+  const userRole = (currentUser?.role || sessionStorage.getItem('ubumwe_user_role') || 'ADMIN_IT').toUpperCase();
   const userPermissions: string[] = currentUser?.permissions || [];
-  const userName = currentUser?.name || localStorage.getItem('ubumwe_manager_name') || 'SACCO Officer';
+  const userName = currentUser?.name || sessionStorage.getItem('ubumwe_manager_name') || 'SACCO Officer';
 
   const isStrictReadOnly = Boolean(readOnly || userRole === 'MD');
   const isMediaOrIt = userRole === 'ADMIN_IT' || userRole === 'admin' || userRole === 'ADMIN';

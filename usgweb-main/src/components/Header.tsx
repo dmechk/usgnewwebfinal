@@ -113,7 +113,7 @@ export const Header: React.FC<HeaderProps> = ({
 
       {/* Admin Status Ribbon (Strictly tailored to user's role and privileges) */}
       {isManagerLoggedIn && (() => {
-        const role = normalizeRole(userRole || loggedInUser?.role || localStorage.getItem('ubumwe_user_role') || 'ADMIN_IT');
+        const role = normalizeRole(userRole || loggedInUser?.role || sessionStorage.getItem('ubumwe_user_role') || 'ADMIN_IT');
         const isHR = role === 'ADMIN_HR';
         const isMediaAdmin = role === 'ADMIN';
         const isDAF = role === 'DAF';
@@ -557,7 +557,7 @@ export const Header: React.FC<HeaderProps> = ({
 
               {/* Quick Admin Controls (Strictly ADMIN Media & ADMIN_IT) */}
               {isManagerLoggedIn && (() => {
-                const r = normalizeRole(userRole || loggedInUser?.role || localStorage.getItem('ubumwe_user_role') || '');
+                const r = normalizeRole(userRole || loggedInUser?.role || sessionStorage.getItem('ubumwe_user_role') || '');
                 if (r !== 'ADMIN' && r !== 'ADMIN_IT' && r !== 'admin') return null;
                 return (
                   <div className="shrink-0 flex items-center gap-1">
@@ -742,7 +742,7 @@ export const Header: React.FC<HeaderProps> = ({
 
             {/* Authenticated Manager Actions (Strictly Role-Authorized) */}
             {isManagerLoggedIn && (() => {
-              const r = normalizeRole(userRole || loggedInUser?.role || localStorage.getItem('ubumwe_user_role') || '');
+              const r = normalizeRole(userRole || loggedInUser?.role || sessionStorage.getItem('ubumwe_user_role') || '');
               const canContact = isTabAuthorizedForRole('contact', r) && !isReadOnlyRole(r);
               const canPictures = isTabAuthorizedForRole('pictures', r) && !isReadOnlyRole(r);
               return (

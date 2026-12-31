@@ -237,7 +237,7 @@ export default function App() {
   // Authentication State (Manager: Mbitsemunda Phocas / Board: Wellarse, Bartazal)
   const [isManagerLoggedIn, setIsManagerLoggedIn] = useState<boolean>(() => {
     try {
-      return localStorage.getItem('ubumwe_manager_session') === 'true';
+      return sessionStorage.getItem('ubumwe_manager_session') === 'true';
     } catch {
       return false;
     }
@@ -247,7 +247,7 @@ export default function App() {
   const logoutRef = useRef<() => void>(() => {});
   const [managerName, setManagerName] = useState<string>(() => {
     try {
-      const stored = localStorage.getItem('ubumwe_manager_name');
+      const stored = sessionStorage.getItem('ubumwe_manager_name');
       if (stored && !stored.includes('Beata')) {
         return stored;
       }
@@ -405,7 +405,7 @@ export default function App() {
     dashboardUrl?: string;
   } | null>(() => {
     try {
-      const stored = localStorage.getItem('ubumwe_auth_user');
+      const stored = sessionStorage.getItem('ubumwe_auth_user');
       if (stored) return JSON.parse(stored);
       return null;
     } catch {
@@ -425,7 +425,7 @@ export default function App() {
       } else {
         const role = normalizeRole(
           loggedInUser?.role ||
-          localStorage.getItem('ubumwe_user_role') ||
+          sessionStorage.getItem('ubumwe_user_role') ||
           'ADMIN_IT'
         );
 
@@ -818,7 +818,7 @@ export default function App() {
     }
     // Save to backend only after initial mount and if user is authenticated
     if (!isMounted.current) return;
-    const token = localStorage.getItem('ubumwe_access_token');
+    const token = sessionStorage.getItem('ubumwe_access_token');
     if (!token) return; // Skip network call if visitor is not logged in
 
     settingsApi.updateSection(section, value).catch((err) => {
@@ -888,6 +888,11 @@ export default function App() {
       localStorage.removeItem('ubumwe_job_applications');
       localStorage.removeItem('ubumwe_recent_application');
       localStorage.removeItem('ubumwe_ai_chat_history');
+      localStorage.removeItem('ubumwe_access_token');
+      localStorage.removeItem('ubumwe_auth_user');
+      localStorage.removeItem('ubumwe_manager_session');
+      localStorage.removeItem('ubumwe_manager_name');
+      localStorage.removeItem('ubumwe_user_role');
     } catch { /* ignore */ }
   }, []);
 
@@ -1194,7 +1199,7 @@ export default function App() {
   // Load KYC & Loan Applications from MongoDB (only when authenticated with LOANS_READ permission)
   const fetchApplicationsFromBackend = useCallback(async (roleOverride?: string) => {
     const token = getAuthToken();
-    const role = normalizeRole(roleOverride || loggedInUser?.role || localStorage.getItem('ubumwe_user_role') || '');
+    const role = normalizeRole(roleOverride || loggedInUser?.role || sessionStorage.getItem('ubumwe_user_role') || '');
     if (!token || !['LOAN_OFFICER', 'ADMIN_IT', 'admin', 'MD'].includes(role)) {
       setApplications([]);
       return;
@@ -1318,9 +1323,9 @@ export default function App() {
           setLoggedInUser(freshUser);
           setManagerName(freshUser.name);
           try {
-            localStorage.setItem('ubumwe_auth_user', JSON.stringify(freshUser));
-            localStorage.setItem('ubumwe_manager_name', freshUser.name);
-            localStorage.setItem('ubumwe_user_role', freshUser.role);
+            sessionStorage.setItem('ubumwe_auth_user', JSON.stringify(freshUser));
+            sessionStorage.setItem('ubumwe_manager_name', freshUser.name);
+            sessionStorage.setItem('ubumwe_user_role', freshUser.role);
           } catch { }
         }
       })
@@ -1333,9 +1338,9 @@ export default function App() {
     setLoggedInUser((prev) => {
       const merged = { ...(prev || {}), ...updatedUser };
       try {
-        localStorage.setItem('ubumwe_auth_user', JSON.stringify(merged));
+        sessionStorage.setItem('ubumwe_auth_user', JSON.stringify(merged));
         if (merged.name) {
-          localStorage.setItem('ubumwe_manager_name', merged.name);
+          sessionStorage.setItem('ubumwe_manager_name', merged.name);
         }
       } catch { }
       return merged;
@@ -1362,10 +1367,14 @@ export default function App() {
     setManagerName(user.name);
     setLoggedInUser(user);
     try {
-      localStorage.setItem('ubumwe_manager_session', 'true');
-      localStorage.setItem('ubumwe_manager_name', user.name);
-      localStorage.setItem('ubumwe_auth_user', JSON.stringify(user));
-      localStorage.setItem('ubumwe_user_role', user.role);
+      localStorage.removeItem('ubumwe_manager_session');
+      localStorage.removeItem('ubumwe_manager_name');
+      localStorage.removeItem('ubumwe_auth_user');
+      localStorage.removeItem('ubumwe_user_role');
+      sessionStorage.setItem('ubumwe_manager_session', 'true');
+      sessionStorage.setItem('ubumwe_manager_name', user.name);
+      sessionStorage.setItem('ubumwe_auth_user', JSON.stringify(user));
+      sessionStorage.setItem('ubumwe_user_role', user.role);
     } catch { }
     // Refresh backend data after login so admin sees latest and unpublished items
     fetchGalleryFromBackend();
@@ -1390,6 +1399,10 @@ export default function App() {
     setApplications([]);
     clearAuthToken();
     try {
+      sessionStorage.removeItem('ubumwe_manager_session');
+      sessionStorage.removeItem('ubumwe_manager_name');
+      sessionStorage.removeItem('ubumwe_auth_user');
+      sessionStorage.removeItem('ubumwe_user_role');
       localStorage.removeItem('ubumwe_manager_session');
       localStorage.removeItem('ubumwe_manager_name');
       localStorage.removeItem('ubumwe_auth_user');
@@ -1475,7 +1488,7 @@ export default function App() {
   const handleOpenAdminConsole = (tab?: string) => {
     const activeRole = normalizeRole(
       loggedInUser?.role ||
-      (isManagerLoggedIn ? localStorage.getItem('ubumwe_user_role') || 'ADMIN_IT' : '')
+      (isManagerLoggedIn ? sessionStorage.getItem('ubumwe_user_role') || 'ADMIN_IT' : '')
     );
     if (tab) {
       setAdminConsoleInitialTab(tab as any);
@@ -2633,7 +2646,7 @@ export default function App() {
 
   const currentUserRole = normalizeRole(
     loggedInUser?.role ||
-    (isManagerLoggedIn ? localStorage.getItem('ubumwe_user_role') || 'ADMIN_IT' : '')
+    (isManagerLoggedIn ? sessionStorage.getItem('ubumwe_user_role') || 'ADMIN_IT' : '')
   );
 
   const isHRUser = currentUserRole === 'ADMIN_HR';
@@ -3236,7 +3249,7 @@ export default function App() {
       {/* Active Manager Floating Quick Bar (Strictly Tailored by Staff User Role) */}
       {/* Active Manager Floating Quick Bar (Strictly Tailored by Staff User Role — No Duplicate Logout) */}
       {isManagerLoggedIn && (() => {
-        const currentRole = normalizeRole(loggedInUser?.role || localStorage.getItem('ubumwe_user_role') || 'ADMIN_IT');
+        const currentRole = normalizeRole(loggedInUser?.role || sessionStorage.getItem('ubumwe_user_role') || 'ADMIN_IT');
         const isHR = currentRole === 'ADMIN_HR';
         const isMediaAdmin = currentRole === 'ADMIN';
         const isDAF = currentRole === 'DAF';

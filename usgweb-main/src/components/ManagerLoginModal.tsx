@@ -97,10 +97,14 @@ export const ManagerLoginModal: React.FC<ManagerLoginModalProps> = ({
     }
 
     try {
-      localStorage.setItem('ubumwe_manager_session', 'true');
-      localStorage.setItem('ubumwe_manager_name', user.name);
-      localStorage.setItem('ubumwe_user_role', user.role);
-      localStorage.setItem('ubumwe_auth_user', JSON.stringify(user));
+      localStorage.removeItem('ubumwe_manager_session');
+      localStorage.removeItem('ubumwe_manager_name');
+      localStorage.removeItem('ubumwe_user_role');
+      localStorage.removeItem('ubumwe_auth_user');
+      sessionStorage.setItem('ubumwe_manager_session', 'true');
+      sessionStorage.setItem('ubumwe_manager_name', user.name);
+      sessionStorage.setItem('ubumwe_user_role', user.role);
+      sessionStorage.setItem('ubumwe_auth_user', JSON.stringify(user));
     } catch {}
 
     onLoginSuccess({
@@ -256,10 +260,14 @@ export const ManagerLoginModal: React.FC<ManagerLoginModalProps> = ({
         setTimeout(() => {
           const userObj = pendingUser || res.data?.user;
           try {
-            localStorage.setItem('ubumwe_manager_session', 'true');
-            localStorage.setItem('ubumwe_manager_name', userObj?.name || 'Staff User');
-            localStorage.setItem('ubumwe_user_role', userObj?.role || 'ADMIN');
-            localStorage.setItem(
+            localStorage.removeItem('ubumwe_manager_session');
+            localStorage.removeItem('ubumwe_manager_name');
+            localStorage.removeItem('ubumwe_user_role');
+            localStorage.removeItem('ubumwe_auth_user');
+            sessionStorage.setItem('ubumwe_manager_session', 'true');
+            sessionStorage.setItem('ubumwe_manager_name', userObj?.name || 'Staff User');
+            sessionStorage.setItem('ubumwe_user_role', userObj?.role || 'ADMIN');
+            sessionStorage.setItem(
               'ubumwe_auth_user',
               JSON.stringify({ ...(userObj || {}), passwordChangeRequired: false })
             );

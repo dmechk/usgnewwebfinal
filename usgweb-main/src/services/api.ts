@@ -46,10 +46,10 @@ export const getUploadUrl = (relativePath: string): string => {
   return cleanPath;
 };
 
-// Token management
+// Token management (stored in sessionStorage so closing the tab/browser clears the staff session)
 export const getAuthToken = (): string | null => {
   try {
-    return localStorage.getItem('ubumwe_access_token');
+    return sessionStorage.getItem('ubumwe_access_token');
   } catch {
     return null;
   }
@@ -57,12 +57,18 @@ export const getAuthToken = (): string | null => {
 
 export const setAuthToken = (token: string): void => {
   try {
-    localStorage.setItem('ubumwe_access_token', token);
+    sessionStorage.setItem('ubumwe_access_token', token);
+    localStorage.removeItem('ubumwe_access_token');
   } catch { }
 };
 
 export const clearAuthToken = (): void => {
   try {
+    sessionStorage.removeItem('ubumwe_access_token');
+    sessionStorage.removeItem('ubumwe_auth_user');
+    sessionStorage.removeItem('ubumwe_manager_session');
+    sessionStorage.removeItem('ubumwe_manager_name');
+    sessionStorage.removeItem('ubumwe_user_role');
     localStorage.removeItem('ubumwe_access_token');
     localStorage.removeItem('ubumwe_auth_user');
     localStorage.removeItem('ubumwe_manager_session');

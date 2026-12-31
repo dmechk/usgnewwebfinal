@@ -416,7 +416,7 @@ export const AdminConsoleModal: React.FC<AdminConsoleModalProps> = ({
   onResetHeaderAdverts,
   onSendContactInquiryFeedback,
 }) => {
-  const userRole = normalizeRole(loggedInUser?.role || localStorage.getItem('ubumwe_user_role') || 'ADMIN_IT');
+  const userRole = normalizeRole(loggedInUser?.role || sessionStorage.getItem('ubumwe_user_role') || 'ADMIN_IT');
   const isReadOnly = isReadOnlyRole(userRole);
   const allowedTabs: string[] = getAllowedTabsForRole(userRole);
   const isTabAllowed = (tab: string): boolean => allowedTabs.includes(tab);
