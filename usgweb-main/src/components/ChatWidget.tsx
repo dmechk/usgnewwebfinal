@@ -293,15 +293,8 @@ export const ChatWidget: React.FC<ChatWidgetProps> = ({ currentLang, onLanguageC
   });
 
   const [activeLang, setActiveLang] = useState<Language>(currentLang || 'en');
-  const [messages, setMessages] = useState<ChatMessage[]>(() => {
-    try {
-      const saved = localStorage.getItem('ubumwe_ai_chat_history');
-      if (saved) return JSON.parse(saved);
-    } catch {
-      // Fallback
-    }
-    return [];
-  });
+  // Chat history is persisted in MongoDB (AIChatSession) via backend API, not browser localStorage
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
 
   // Ticket escalation form state
   const [showInquiryForm, setShowInquiryForm] = useState(false);
@@ -322,15 +315,6 @@ export const ChatWidget: React.FC<ChatWidgetProps> = ({ currentLang, onLanguageC
       setActiveLang(currentLang);
     }
   }, [currentLang]);
-
-  // Persist messages
-  useEffect(() => {
-    try {
-      localStorage.setItem('ubumwe_ai_chat_history', JSON.stringify(messages));
-    } catch {
-      // Quota
-    }
-  }, [messages]);
 
   // Scroll to bottom
   useEffect(() => {

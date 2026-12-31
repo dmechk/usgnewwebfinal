@@ -69,7 +69,7 @@ export const ReportsAnalyticsView: React.FC<ReportsAnalyticsViewProps> = ({ user
           <div>
             <h2 className="text-base font-extrabold text-slate-900">Institutional Reports &amp; Analytics</h2>
             <p className="text-xs text-slate-500">
-              Live MongoDB operational metrics across staff, recruitment, media, and credit services.
+              Live DB operational metrics across staff, recruitment, media, and credit services.
             </p>
           </div>
         </div>

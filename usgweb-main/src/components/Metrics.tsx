@@ -216,13 +216,6 @@ export const Metrics: React.FC<MetricsProps> = ({
       ? (saccoInfo.licensedLabelRw || "Koperative y'Imari Yemewe n'Amategeko")
       : (saccoInfo.licensedLabelEn || 'Licensed Financial Cooperative');
 
-  const helpDeskLabel =
-    currentLang === 'fr'
-      ? 'Assistance :'
-      : currentLang === 'rw'
-      ? 'Ubufasha :'
-      : 'Help Desk:';
-
   return (
     <section ref={sectionRef} className="bg-white border-b border-slate-200 transition-colors duration-300">
       <div className="max-w-7xl mx-auto px-4 sm:px-8 py-8 lg:py-10">
@@ -363,19 +356,6 @@ export const Metrics: React.FC<MetricsProps> = ({
               </div>
             );
           })}
-        </div>
-
-        {/* Quick contact strip */}
-        <div className="mt-6 pt-6 border-t border-slate-100 flex items-center justify-end text-xs text-slate-600">
-          <div className="flex items-center gap-4 text-slate-600 font-mono-numbers text-xs">
-            <span>
-              {helpDeskLabel} <strong className="text-slate-900">{saccoInfo.phone}</strong>
-            </span>
-            <span aria-hidden="true" className="text-slate-300">·</span>
-            <span>
-              USSD: <strong className="text-emerald-700">{saccoInfo.ussdCode}</strong>
-            </span>
-          </div>
         </div>
       </div>
 

@@ -318,7 +318,7 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({
         {
           label: 'Authorized Staff',
           value: stats.totalStaff,
-          subtitle: 'Live MongoDB user directory across all SACCO roles',
+          subtitle: 'Live DB user directory across all SACCO roles',
           icon: <Users className="w-5 h-5" />,
           tabId: 'users',
           cta: role === 'MD' ? 'Inspect Directory' : 'Manage Users',

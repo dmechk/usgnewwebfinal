@@ -592,7 +592,7 @@ export const UserManagementDashboard: React.FC<UserManagementDashboardProps> = (
             <span className="px-2.5 py-0.5 rounded-full text-xs font-mono font-bold uppercase bg-blue-500/20 text-blue-300 border border-blue-400/30">
               IT Security &amp; Access Control
             </span>
-            <span className="text-xs text-slate-400">Database: MongoDB (Live)</span>
+            <span className="text-xs text-slate-400">Database: DB (Live)</span>
           </div>
           <h2 className="text-xl sm:text-2xl font-extrabold text-white">
             Staff &amp; User Accounts Management
@@ -610,7 +610,7 @@ export const UserManagementDashboard: React.FC<UserManagementDashboardProps> = (
               else fetchAuditLogs();
             }}
             className="p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-all cursor-pointer flex items-center gap-1.5 text-xs font-semibold"
-            title="Refresh records from MongoDB"
+            title="Refresh records from DB"
           >
             <RefreshCw className={`w-4 h-4 ${loading || auditLoading ? 'animate-spin' : ''}`} />
             <span className="hidden md:inline">Refresh</span>
@@ -710,7 +710,7 @@ export const UserManagementDashboard: React.FC<UserManagementDashboardProps> = (
             Total Staff
           </div>
           <div className="text-2xl font-black text-slate-900 mt-1">{metrics.total}</div>
-          <div className="text-[11px] text-slate-500 mt-0.5">MongoDB accounts</div>
+          <div className="text-[11px] text-slate-500 mt-0.5">DB accounts</div>
         </button>
 
         <button
@@ -928,7 +928,7 @@ export const UserManagementDashboard: React.FC<UserManagementDashboardProps> = (
                     <tr>
                       <td colSpan={8} className="py-12 text-center text-slate-400">
                         <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-blue-500" />
-                        <span>Loading accounts from MongoDB database...</span>
+                        <span>Loading accounts from DB database...</span>
                       </td>
                     </tr>
                   ) : users.length === 0 ? (
@@ -1213,7 +1213,7 @@ export const UserManagementDashboard: React.FC<UserManagementDashboardProps> = (
             <div className="p-4 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-600">
               <div>
                 Showing <span className="font-bold">{users.length}</span> of{' '}
-                <span className="font-bold">{totalCount}</span> total accounts in MongoDB
+                <span className="font-bold">{totalCount}</span> total accounts in DB
               </div>
               <div className="flex items-center gap-2">
                 <button
@@ -1253,7 +1253,7 @@ export const UserManagementDashboard: React.FC<UserManagementDashboardProps> = (
                 </span>
               </h3>
               <p className="text-xs text-slate-500">
-                Immutable activity records stored in MongoDB (logins, user accounts, role updates, settings, careers &amp; inquiries)
+                Immutable activity records stored in DB (logins, user accounts, role updates, settings, careers &amp; inquiries)
               </p>
             </div>
             <button
@@ -1474,7 +1474,7 @@ export const UserManagementDashboard: React.FC<UserManagementDashboardProps> = (
                     Create New Staff User Account
                   </h3>
                   <p className="text-xs text-slate-500">
-                    Saves directly to MongoDB and establishes authorized login credentials.
+                    Saves directly to DB and establishes authorized login credentials.
                   </p>
                 </div>
               </div>
@@ -1717,7 +1717,7 @@ export const UserManagementDashboard: React.FC<UserManagementDashboardProps> = (
                   {createSubmitting ? (
                     <>
                       <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                      <span>Creating in MongoDB...</span>
+                      <span>Creating in DB...</span>
                     </>
                   ) : (
                     <>
@@ -1819,7 +1819,7 @@ export const UserManagementDashboard: React.FC<UserManagementDashboardProps> = (
                   <h3 className="text-base font-extrabold text-slate-900">
                     Edit Staff Profile: {activeUser.name}
                   </h3>
-                  <p className="text-xs text-slate-500">Updates will persist directly in MongoDB.</p>
+                  <p className="text-xs text-slate-500">Updates will persist directly in DB.</p>
                 </div>
               </div>
               <button
@@ -2252,7 +2252,7 @@ export const UserManagementDashboard: React.FC<UserManagementDashboardProps> = (
                 Delete Account: {activeUser.name}?
               </h3>
               <p className="text-xs text-slate-500 mt-1">
-                This action permanently removes the user account from MongoDB. Historical audit logs will remain intact.
+                This action permanently removes the user account from DB. Historical audit logs will remain intact.
               </p>
             </div>
 

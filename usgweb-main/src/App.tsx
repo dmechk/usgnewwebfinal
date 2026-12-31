@@ -8,7 +8,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect, useCallback, lazy, Suspense } from 'react';
+import React, { useState, useEffect, useCallback, useRef, lazy, Suspense } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import {
   Language,
@@ -242,6 +242,9 @@ export default function App() {
       return false;
     }
   });
+  const [sessionExpiredNotice, setSessionExpiredNotice] = useState(false);
+  const lastActivityRef = useRef<number>(Date.now());
+  const logoutRef = useRef<() => void>(() => {});
   const [managerName, setManagerName] = useState<string>(() => {
     try {
       const stored = localStorage.getItem('ubumwe_manager_name');
@@ -606,14 +609,8 @@ export default function App() {
     }
   });
 
-  const [contactInquiries, setContactInquiries] = useState<ContactInquiry[]>(() => {
-    try {
-      const saved = localStorage.getItem('ubumwe_contact_inquiries');
-      return saved ? JSON.parse(saved) : INITIAL_CONTACT_INQUIRIES;
-    } catch {
-      return INITIAL_CONTACT_INQUIRIES;
-    }
-  });
+  // Customer inquiries are loaded from MongoDB via backend API (never stored in localStorage)
+  const [contactInquiries, setContactInquiries] = useState<ContactInquiry[]>(INITIAL_CONTACT_INQUIRIES);
 
   // Dynamic Manager & Leadership Messages
   const [managerMessages, setManagerMessages] = useState<ManagerMessage[]>(() => {
@@ -688,15 +685,8 @@ export default function App() {
     }
   });
 
-  // Dynamic Job Applications Received (loaded directly from MongoDB via backend API, cached locally)
-  const [jobApplications, setJobApplications] = useState<JobApplication[]>(() => {
-    try {
-      const saved = localStorage.getItem('ubumwe_job_applications');
-      return saved ? JSON.parse(saved) : INITIAL_JOB_APPLICATIONS;
-    } catch {
-      return INITIAL_JOB_APPLICATIONS;
-    }
-  });
+  // Dynamic Job Applications Received (loaded directly from MongoDB via backend API, never stored in localStorage)
+  const [jobApplications, setJobApplications] = useState<JobApplication[]>(INITIAL_JOB_APPLICATIONS);
 
   // Dynamic Community Impact Stories (CRUD)
   const [communityStories, setCommunityStories] = useState<CommunityImpactStory[]>(() => {
@@ -889,18 +879,17 @@ export default function App() {
     }
   }, [moments]);
 
-  // Sensitive KYC & Loan applications are NEVER persisted to browser localStorage; stored in MongoDB only.
+  // Sensitive KYC/loan applications, job applicant dossiers, contact inquiries, and chat transcripts
+  // are NEVER persisted to browser localStorage; they are stored in MongoDB only.
   useEffect(() => {
-    try { localStorage.removeItem('ubumwe_applications'); } catch { /* ignore */ }
+    try {
+      localStorage.removeItem('ubumwe_applications');
+      localStorage.removeItem('ubumwe_contact_inquiries');
+      localStorage.removeItem('ubumwe_job_applications');
+      localStorage.removeItem('ubumwe_recent_application');
+      localStorage.removeItem('ubumwe_ai_chat_history');
+    } catch { /* ignore */ }
   }, []);
-
-  useEffect(() => {
-    try { localStorage.setItem('ubumwe_contact_inquiries', JSON.stringify(contactInquiries)); } catch { /* quota */ }
-  }, [contactInquiries]);
-
-  useEffect(() => {
-    try { localStorage.setItem('ubumwe_job_applications', JSON.stringify(jobApplications)); } catch { /* quota */ }
-  }, [jobApplications]);
 
   useEffect(() => {
     // Keep local cache
@@ -977,10 +966,6 @@ export default function App() {
     if (!isMounted.current) return;
     saveSectionToBackend('aboutContent', aboutContent, 'ubumwe_about_content');
   }, [aboutContent, saveSectionToBackend]);
-
-  useEffect(() => {
-    try { localStorage.setItem('ubumwe_contact_inquiries', JSON.stringify(contactInquiries)); } catch { /* quota */ }
-  }, [contactInquiries]);
 
   useEffect(() => {
     if (!isMounted.current) return;
@@ -1372,6 +1357,8 @@ export default function App() {
     dashboardUrl?: string;
   }) => {
     setIsManagerLoggedIn(true);
+    setSessionExpiredNotice(false);
+    lastActivityRef.current = Date.now();
     setManagerName(user.name);
     setLoggedInUser(user);
     try {
@@ -1411,6 +1398,79 @@ export default function App() {
     setIsAdminConsoleOpen(false);
     navigate('/');
   };
+
+  logoutRef.current = handleManagerLogout;
+
+  // Automatic logout after 10 minutes of user inactivity
+  useEffect(() => {
+    if (!isManagerLoggedIn) return;
+
+    const SESSION_IDLE_TIMEOUT_MS = 10 * 60 * 1000; // 10 minutes
+    const CHECK_INTERVAL_MS = 15 * 1000; // Check every 15 seconds (also covers suspended tabs)
+    lastActivityRef.current = Date.now();
+
+    let timeoutId: ReturnType<typeof setTimeout>;
+
+    const triggerTimeoutLogout = () => {
+      setSessionExpiredNotice(true);
+      logoutRef.current();
+    };
+
+    const scheduleTimeout = () => {
+      clearTimeout(timeoutId);
+      const elapsed = Date.now() - lastActivityRef.current;
+      const remaining = Math.max(0, SESSION_IDLE_TIMEOUT_MS - elapsed);
+      timeoutId = setTimeout(triggerTimeoutLogout, remaining);
+    };
+
+    const recordActivity = () => {
+      const now = Date.now();
+      if (now - lastActivityRef.current < 1000) return;
+      lastActivityRef.current = now;
+      scheduleTimeout();
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        if (Date.now() - lastActivityRef.current >= SESSION_IDLE_TIMEOUT_MS) {
+          triggerTimeoutLogout();
+        } else {
+          scheduleTimeout();
+        }
+      }
+    };
+
+    const activityEvents: (keyof WindowEventMap)[] = [
+      'mousemove',
+      'mousedown',
+      'keydown',
+      'scroll',
+      'touchstart',
+      'click',
+      'pointerdown',
+    ];
+
+    activityEvents.forEach((evt) => {
+      window.addEventListener(evt, recordActivity, { passive: true });
+    });
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    scheduleTimeout();
+    const intervalId = setInterval(() => {
+      if (Date.now() - lastActivityRef.current >= SESSION_IDLE_TIMEOUT_MS) {
+        triggerTimeoutLogout();
+      }
+    }, CHECK_INTERVAL_MS);
+
+    return () => {
+      clearTimeout(timeoutId);
+      clearInterval(intervalId);
+      activityEvents.forEach((evt) => {
+        window.removeEventListener(evt, recordActivity);
+      });
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [isManagerLoggedIn]);
 
   const handleOpenAdminConsole = (tab?: string) => {
     const activeRole = normalizeRole(
@@ -2456,9 +2516,6 @@ export default function App() {
 
   const handleResetJobApplications = () => {
     setJobApplications(INITIAL_JOB_APPLICATIONS);
-    try {
-      localStorage.setItem('ubumwe_job_applications', JSON.stringify(INITIAL_JOB_APPLICATIONS));
-    } catch { }
   };
 
 
@@ -2782,6 +2839,37 @@ export default function App() {
 
   return (
     <div className={`min-h-screen flex flex-col font-sans overflow-x-clip w-full max-w-full selection:bg-emerald-100 selection:text-emerald-900 ${currentTheme === 'black' ? 'bg-[#09090b] text-zinc-100' : 'bg-slate-50 text-slate-900'}`}>
+      {/* Automatic Session Timeout Notice */}
+      {sessionExpiredNotice && !isManagerLoggedIn && (
+        <div
+          role="alert"
+          className="sticky top-0 z-50 bg-amber-50 border-b border-amber-300 px-4 py-2.5 text-amber-900 flex items-center justify-between gap-3 text-xs font-medium shadow-sm"
+        >
+          <span>
+            You were automatically logged out after <strong>10 minutes of inactivity</strong> to protect your account. Please sign in again to continue.
+          </span>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                setSessionExpiredNotice(false);
+                setIsManagerLoginModalOpen(true);
+              }}
+              className="px-3 py-1 bg-amber-600 hover:bg-amber-700 text-white rounded-lg font-bold cursor-pointer"
+            >
+              Sign In Again
+            </button>
+            <button
+              type="button"
+              onClick={() => setSessionExpiredNotice(false)}
+              className="px-2 py-1 text-amber-800 hover:text-amber-950 font-bold cursor-pointer"
+              aria-label="Dismiss session timeout notice"
+            >
+              ×
+            </button>
+          </div>
+        </div>
+      )}
       {/* Admin Live Preview Mode Sticky Top Banner */}
       {isManagerLoggedIn && isPreviewingWebsite && (
         <aside

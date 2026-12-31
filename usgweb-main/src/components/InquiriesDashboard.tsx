@@ -1283,7 +1283,7 @@ export const InquiriesDashboard: React.FC<InquiriesDashboardProps> = ({
                           ) : (
                             <>
                               <Send className="w-4 h-4" />
-                              <span>Send Feedback &amp; Save in MongoDB</span>
+                              <span>Send Feedback &amp; Save in DB</span>
                             </>
                           )}
                         </button>
